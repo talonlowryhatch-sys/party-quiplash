@@ -1,0 +1,219 @@
+:root {
+  --bg: #16112b;
+  --bg-card: #241c47;
+  --accent: #ff5da2;
+  --accent2: #7c5cff;
+  --text: #f5f3ff;
+  --text-dim: #b7aee0;
+  --good: #3ddc97;
+  --bad: #ff5c5c;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: radial-gradient(circle at top, #2a1e57, var(--bg) 60%);
+  color: var(--text);
+}
+
+main {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5rem;
+  gap: 1.25rem;
+}
+
+.host-main {
+  padding: 2.5rem;
+  gap: 2rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+.host-main h1 {
+  font-size: 2.25rem;
+}
+
+.card {
+  background: var(--bg-card);
+  border-radius: 16px;
+  padding: 1.5rem;
+  width: 100%;
+  max-width: 640px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+
+.room-code {
+  font-size: 4rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+  text-align: center;
+}
+
+button {
+  font: inherit;
+  border: none;
+  border-radius: 12px;
+  padding: 0.85rem 1.4rem;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: transparent;
+  border: 1px solid var(--text-dim);
+  color: var(--text);
+}
+
+button.danger {
+  background: var(--bad);
+}
+
+input,
+textarea {
+  font: inherit;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  width: 100%;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-dim);
+}
+
+.row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 0.6rem 0.9rem;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.pill.connected {
+  color: var(--good);
+}
+
+.pill.disconnected {
+  color: var(--bad);
+}
+
+.warning {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+
+.timer-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  width: 100%;
+}
+
+.timer-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width 0.2s linear;
+}
+
+.prompt-text {
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.host-main .prompt-text {
+  font-size: 2.4rem;
+}
+
+.answer-choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid transparent;
+  margin-bottom: 0.6rem;
+}
+
+.answer-choice.selected {
+  border-color: var(--accent);
+  background: rgba(255, 93, 162, 0.2);
+}
+
+.scoreboard-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.scoreboard-row .rank {
+  color: var(--text-dim);
+  width: 2rem;
+}
+
+.winner-banner {
+  font-size: 3rem;
+  text-align: center;
+}
+
+.confetti {
+  font-size: 2rem;
+  text-align: center;
+}
