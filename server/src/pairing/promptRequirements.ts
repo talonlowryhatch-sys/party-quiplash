@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, MIN_PLAYERS, PAIRING_MODE_MAX_PLAYERS, REGULAR_ROUNDS } from '../config';
+import { GROUP_SLOTS_PER_ROUND, MAX_PLAYERS, MIN_PLAYERS, PAIRING_MODE_MAX_PLAYERS, REGULAR_ROUNDS } from '../config';
 
 export function assertValidPlayerCount(n: number): void {
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) {
@@ -13,7 +13,7 @@ export function gameModeForPlayerCount(n: number): 'pairing' | 'group' {
 
 export function slotsPerRound(n: number): number {
   assertValidPlayerCount(n);
-  return gameModeForPlayerCount(n) === 'pairing' ? Math.floor(n / 2) : 1;
+  return gameModeForPlayerCount(n) === 'pairing' ? Math.floor(n / 2) : GROUP_SLOTS_PER_ROUND;
 }
 
 /** 3 regular rounds' worth of distinct prompts, plus 1 more for the Thriplash finale. */

@@ -8,9 +8,11 @@ export function VotingScreen() {
   const state = useGameState();
   const voting = state.myVotingChoices;
   const [votedFor, setVotedFor] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setVotedFor(null);
+    setError(null);
   }, [voting?.slotId]);
 
   if (!voting) {
@@ -24,12 +26,17 @@ export function VotingScreen() {
 
   function vote(answerId: string) {
     if (!voting) return;
-    socket.emit('player:submitVote', { slotId: voting.slotId, answerId }, (ack: { ok: boolean }) => {
-      if (ack.ok) setVotedFor(answerId);
+    socket.emit('player:submitVote', { slotId: voting.slotId, answerId }, (ack: { ok: boolean; error?: { message: string } }) => {
+      if (ack.ok) {
+        setVotedFor(answerId);
+        setError(null);
+      } else {
+        setError(ack.error?.message ?? 'Could not submit vote');
+      }
     });
   }
 
-  const voteMs = state.isThriplash ? GROUP_VOTE_TIME_MS : PAIR_VOTE_TIME_MS;
+  const voteMs = state.gameMeta?.mode === 'pairing' && !state.isThriplash ? PAIR_VOTE_TIME_MS : GROUP_VOTE_TIME_MS;
 
   return (
     <main>
@@ -49,6 +56,7 @@ export function VotingScreen() {
           ))}
         </div>
         {votedFor && <p className="muted" style={{ textAlign: 'center' }}>Vote locked in!</p>}
+        {error && <p className="warning" style={{ textAlign: 'center' }}>{error}</p>}
       </div>
     </main>
   );

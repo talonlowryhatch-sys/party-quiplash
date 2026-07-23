@@ -38,17 +38,13 @@ export function buildHostSnapshot(room: RoomState) {
 export function buildPlayerSnapshot(room: RoomState, playerId: string) {
   const player = room.players.get(playerId);
   const round = room.currentRound;
-  let assignment: { slotId: string; promptText: string; deadlineTimestamp: number; isBye: boolean } | null = null;
+  let assignments: Array<{ slotId: string; promptText: string }> = [];
   let voting: { slotId: string; choices: Array<{ answerId: string; text: string }>; deadlineTimestamp: number } | null = null;
 
   if (round && room.phase === 'writing') {
-    const slot = round.slots.find((s) => s.writerIds.includes(playerId));
-    assignment = {
-      slotId: slot?.slotId ?? '',
-      promptText: slot?.promptText ?? '',
-      deadlineTimestamp: round.writingDeadline,
-      isBye: !slot,
-    };
+    assignments = round.slots
+      .filter((s) => s.writerIds.includes(playerId))
+      .map((s) => ({ slotId: s.slotId, promptText: s.promptText }));
   }
 
   if (round && room.phase === 'reveal') {
@@ -71,7 +67,9 @@ export function buildPlayerSnapshot(room: RoomState, playerId: string) {
     playerId,
     nickname: player?.nickname ?? '',
     score: player?.score ?? 0,
-    assignment,
+    assignments,
+    writingDeadline: round?.writingDeadline ?? null,
+    writingTotalMs: round?.writingWindowMs ?? null,
     voting,
     scoreboard: room.phase === 'scoreboard' || room.phase === 'finished' ? buildScoreboard(room) : null,
   };

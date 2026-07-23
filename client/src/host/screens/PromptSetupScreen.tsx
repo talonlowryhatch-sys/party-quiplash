@@ -128,9 +128,10 @@ export function PromptSetupScreen() {
       <div className="card" style={{ textAlign: 'center' }}>
         {validation && (
           <p className={validation.valid ? 'muted' : 'warning'}>
-            {validation.promptsAvailable} prompt(s) configured
-            {validation.promptsNeeded > 0 ? ` — ${validation.promptsNeeded} needed once players join` : ''}
-            {!validation.valid && validation.warnings[0] ? `. ${validation.warnings[0]}` : ''}
+            {validation.warnings[0] ??
+              `${validation.promptsAvailable} prompt(s) configured${
+                validation.promptsNeeded > 0 ? ` — ${validation.promptsNeeded} needed once players join` : ''
+              }`}
           </p>
         )}
         <button onClick={openRoom}>Open Room to Players</button>

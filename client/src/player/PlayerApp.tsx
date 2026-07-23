@@ -34,7 +34,10 @@ export function PlayerApp() {
             playerId: snap.playerId ?? null,
             nickname: snap.nickname ?? stored.nickname,
             phase: snap.phase,
-            myAssignment: snap.assignment ?? null,
+            myAssignments: snap.assignments ?? [],
+            round: snap.writingDeadline
+              ? ({ roundNumber: 0, phase: 'writing', deadlineTimestamp: snap.writingDeadline, totalWritingMs: snap.writingTotalMs } as any)
+              : null,
             myVotingChoices: snap.voting ?? null,
             scoreboard: snap.scoreboard ?? null,
           });

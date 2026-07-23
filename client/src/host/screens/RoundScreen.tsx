@@ -1,4 +1,4 @@
-import { GROUP_VOTE_TIME_MS, PAIR_VOTE_TIME_MS, WRITE_TIME_MS } from '@quiplash/shared';
+import { GROUP_VOTE_TIME_MS, PAIR_VOTE_TIME_MS } from '@quiplash/shared';
 import { socket } from '../../socket';
 import { useGameState } from '../../state/GameContext';
 import { TimerBar } from '../../shared-ui/TimerBar';
@@ -17,7 +17,7 @@ export function RoundScreen() {
         <h1>{roundLabel}</h1>
         <div className="card" style={{ textAlign: 'center' }}>
           <p className="muted">Players are writing their answers…</p>
-          <TimerBar deadlineTimestamp={round.deadlineTimestamp} totalMs={WRITE_TIME_MS} />
+          <TimerBar deadlineTimestamp={round.deadlineTimestamp} totalMs={round.totalWritingMs} />
           {progress && (
             <p className="muted" style={{ marginTop: '1rem' }}>
               {progress.submittedCount} / {progress.totalWriters} submitted
@@ -31,7 +31,9 @@ export function RoundScreen() {
   // phase === 'reveal'
   const slot = state.revealedSlot;
   const results = state.lastResults;
-  const voteMs = state.isThriplash ? GROUP_VOTE_TIME_MS : PAIR_VOTE_TIME_MS;
+  // Thriplash and regular group-mode rounds both use group-type slots and the
+  // longer vote window; only a pairing-mode round's binary slots use the shorter one.
+  const voteMs = state.gameMeta?.mode === 'pairing' && !state.isThriplash ? PAIR_VOTE_TIME_MS : GROUP_VOTE_TIME_MS;
 
   return (
     <main className="host-main">

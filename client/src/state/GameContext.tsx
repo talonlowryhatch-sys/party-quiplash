@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
 import type {
+  AssignmentSummary,
   ErrorPayload,
   GameFinishedPayload,
   GameStartedPayload,
@@ -10,7 +11,6 @@ import type {
   RoomRosterPayload,
   RoundStartedPayload,
   RoundWritingProgressPayload,
-  RoundYourAssignmentPayload,
   ScoreboardUpdatePayload,
   ThriplashStartedPayload,
   VoteProgressPayload,
@@ -37,7 +37,7 @@ export interface GameState {
   gameMeta: GameStartedPayload | null;
   round: RoundStartedPayload | ThriplashStartedPayload | null;
   isThriplash: boolean;
-  myAssignment: RoundYourAssignmentPayload | null;
+  myAssignments: AssignmentSummary[];
   writingProgress: RoundWritingProgressPayload | null;
   revealedSlot: RevealSlotPayload | null;
   myVotingChoices: RevealVotingOpenPayload | null;
@@ -61,7 +61,7 @@ const initialState: GameState = {
   gameMeta: null,
   round: null,
   isThriplash: false,
-  myAssignment: null,
+  myAssignments: [],
   writingProgress: null,
   revealedSlot: null,
   myVotingChoices: null,
@@ -99,13 +99,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
         phase: 'writing',
         round: payload,
         isThriplash: false,
+        myAssignments: [],
         revealedSlot: null,
         myVotingChoices: null,
         lastResults: null,
         scoreboard: null,
       }),
     );
-    socket.on('round:yourAssignment', (payload) => patch({ myAssignment: payload }));
+    socket.on('round:yourAssignment', (payload) => patch({ myAssignments: payload.assignments }));
     socket.on('round:writingProgress', (payload) => patch({ writingProgress: payload }));
     socket.on('round:writingClosed', () => patch({ phase: 'reveal' }));
     socket.on('reveal:slot', (payload) =>
@@ -113,13 +114,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
     );
     socket.on('reveal:votingOpen', (payload) => patch({ myVotingChoices: payload }));
     socket.on('vote:progress', (payload) => patch({ voteProgress: payload }));
-    socket.on('reveal:results', (payload) => patch({ lastResults: payload }));
+    socket.on('reveal:results', (payload) => patch({ lastResults: payload, myVotingChoices: null }));
     socket.on('scoreboard:update', (payload) => patch({ phase: 'scoreboard', scoreboard: payload.scores }));
     socket.on('thriplash:started', (payload) =>
       patch({
         phase: 'writing',
         round: payload,
         isThriplash: true,
+        myAssignments: [],
         revealedSlot: null,
         myVotingChoices: null,
         lastResults: null,

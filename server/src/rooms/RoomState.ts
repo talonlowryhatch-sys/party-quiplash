@@ -50,6 +50,8 @@ export interface RoundState {
   isThriplash: boolean;
   slots: RuntimeSlot[];
   writingDeadline: number;
+  /** Full writing-window length (ms) — longer when a round has multiple prompts per writer. */
+  writingWindowMs: number;
   writingClosed: boolean;
   /** Index into `slots` of the next slot host:advanceReveal will reveal. */
   nextRevealIndex: number;

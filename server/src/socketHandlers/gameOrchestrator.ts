@@ -47,23 +47,22 @@ export function beginRound(io: IO, room: RoomState): void {
     io.to(roomChannel(room.roomId)).emit('thriplash:started', {
       deadlineTimestamp: round.writingDeadline,
       pointMultiplier: THRIPLASH_POOL / ROUND_POINT_POOL,
+      totalWritingMs: round.writingWindowMs,
     });
   } else {
     io.to(roomChannel(room.roomId)).emit('round:started', {
       roundNumber: round.roundNumber,
       phase: 'writing',
       deadlineTimestamp: round.writingDeadline,
+      totalWritingMs: round.writingWindowMs,
     });
   }
 
   for (const playerId of round.participantIds) {
-    const slot = round.slots.find((s) => s.writerIds.includes(playerId));
-    io.to(playerChannel(playerId)).emit('round:yourAssignment', {
-      slotId: slot?.slotId ?? '',
-      promptText: slot?.promptText ?? '',
-      deadlineTimestamp: round.writingDeadline,
-      isBye: !slot,
-    });
+    const assignments = round.slots
+      .filter((s) => s.writerIds.includes(playerId))
+      .map((s) => ({ slotId: s.slotId, promptText: s.promptText }));
+    io.to(playerChannel(playerId)).emit('round:yourAssignment', { assignments });
   }
   emitWritingProgress(io, room);
 

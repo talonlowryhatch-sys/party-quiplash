@@ -3,7 +3,7 @@ import { newId } from './ids';
 import { createEmptyRoom, touch, type RoomState, activePlayerIds } from './RoomState';
 import { generateUniqueRoomCode } from './roomCodeGenerator';
 import { MAX_CUSTOM_PROMPT_LEN, MAX_NICKNAME_LEN, MAX_PLAYERS, MIN_PLAYERS } from '../config';
-import { computePromptValidation } from './promptPool';
+import { autoFillPrompts, computePromptValidation } from './promptPool';
 import { gameModeForPlayerCount } from '../pairing/promptRequirements';
 import type { RoomRepository } from './RoomRepository';
 
@@ -78,6 +78,9 @@ export function validateCanStartGame(room: RoomState): StartGameResult {
   if (n < MIN_PLAYERS) {
     return { ok: false, code: 'NOT_ENOUGH_PLAYERS', message: `Need at least ${MIN_PLAYERS} players to start` };
   }
+  // Top up any shortfall with random unused defaults before validating, so hosts
+  // who only added a few custom prompts aren't blocked from starting.
+  autoFillPrompts(room, room.playerOrder.length);
   const validation = computePromptValidation(room);
   if (!validation.valid) {
     return { ok: false, code: 'NOT_ENOUGH_PROMPTS', message: validation.warnings[0] ?? 'Not enough prompts configured' };

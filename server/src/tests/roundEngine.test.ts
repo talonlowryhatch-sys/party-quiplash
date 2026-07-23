@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { createEmptyRoom, type RoomState } from '../rooms/RoomState';
 import { DEFAULT_PROMPTS } from '@quiplash/shared';
 import * as engine from '../rooms/roundEngine';
-import { ROUND_POINT_POOL, THRIPLASH_POOL } from '../config';
+import { GROUP_SLOTS_PER_ROUND, ROUND_POINT_POOL, THRIPLASH_POOL, WRITE_TIME_MS } from '../config';
 
 function makeRoom(playerCount: number, promptCount = 20): RoomState {
   const room = createEmptyRoom('room-1', 'ABCD', 'host-token');
@@ -109,14 +109,29 @@ describe('pairing-mode round, end to end', () => {
 });
 
 describe('group-mode round, end to end', () => {
-  it('N=10: everyone writes, self-vote blocked, others can vote for any non-self answer', () => {
+  it('N=10: a regular round runs GROUP_SLOTS_PER_ROUND simultaneous full-group prompts', () => {
+    const room = makeRoom(10);
+    engine.lockGameMode(room, 'group');
+    const round = engine.startNextRound(room);
+
+    expect(round.slots).toHaveLength(GROUP_SLOTS_PER_ROUND);
+    for (const slot of round.slots) {
+      expect(slot.writerIds).toHaveLength(10);
+      expect(new Set(slot.writerIds).size).toBe(10); // every active player writes every slot
+    }
+    // Each slot got a distinct prompt.
+    const promptTexts = new Set(round.slots.map((s) => s.promptText));
+    expect(promptTexts.size).toBe(GROUP_SLOTS_PER_ROUND);
+    // The per-writer writing window scales with how many prompts each player must answer.
+    expect(round.writingWindowMs).toBe(WRITE_TIME_MS * GROUP_SLOTS_PER_ROUND);
+  });
+
+  it('N=10: self-vote blocked, others can vote for any non-self answer', () => {
     const room = makeRoom(10);
     engine.lockGameMode(room, 'group');
     engine.startNextRound(room);
     const round = room.currentRound!;
-    expect(round.slots).toHaveLength(1);
     const slot = round.slots[0];
-    expect(slot.writerIds).toHaveLength(10);
 
     for (const writerId of slot.writerIds) {
       engine.submitAnswer(room, writerId, slot.slotId, `answer-${writerId}`);

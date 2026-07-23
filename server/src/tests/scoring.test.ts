@@ -54,7 +54,9 @@ describe('gameModeForPlayerCount / slotsPerRound', () => {
 });
 
 describe('minPromptsNeeded', () => {
-  // Exact table from the plan: N -> (slotsPerRound, minPromptsNeeded)
+  // N -> (slotsPerRound, minPromptsNeeded). Group mode (9-14) now runs
+  // GROUP_SLOTS_PER_ROUND (4) simultaneous prompts per regular round, matching
+  // pairing mode's worst case (N=8) so the overall max stays at 13.
   const table: Array<[number, number, number]> = [
     [3, 1, 4],
     [4, 2, 7],
@@ -62,12 +64,12 @@ describe('minPromptsNeeded', () => {
     [6, 3, 10],
     [7, 3, 10],
     [8, 4, 13],
-    [9, 1, 4],
-    [10, 1, 4],
-    [11, 1, 4],
-    [12, 1, 4],
-    [13, 1, 4],
-    [14, 1, 4],
+    [9, 4, 13],
+    [10, 4, 13],
+    [11, 4, 13],
+    [12, 4, 13],
+    [13, 4, 13],
+    [14, 4, 13],
   ];
 
   for (const [n, expectedSlots, expectedPrompts] of table) {

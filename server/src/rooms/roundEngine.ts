@@ -6,7 +6,14 @@ import { computeGroupRound, groupAnswerEligibleVoters } from '../pairing/groupin
 import { computeThriplashRound } from '../pairing/thriplash';
 import { computeSlotScores } from '../pairing/scoring';
 import { drawPrompts } from './promptPool';
-import { MAX_ANSWER_LEN, REGULAR_ROUNDS, ROUND_POINT_POOL, THRIPLASH_POOL, WRITE_TIME_MS } from '../config';
+import {
+  GROUP_SLOTS_PER_ROUND,
+  MAX_ANSWER_LEN,
+  REGULAR_ROUNDS,
+  ROUND_POINT_POOL,
+  THRIPLASH_POOL,
+  WRITE_TIME_MS,
+} from '../config';
 
 export type EngineResult<T> = { ok: true; data: T } | { ok: false; code: ErrorCode; message: string };
 
@@ -74,27 +81,41 @@ export function startNextRound(room: RoomState): RoundState {
   const isThriplash = roundNumber > REGULAR_ROUNDS;
   const active = activePlayerIds(room);
   let slots: RuntimeSlot[];
+  // How many prompts a single writer answers this round — 1 for pairing/Thriplash
+  // (each player is only ever in one slot), GROUP_SLOTS_PER_ROUND for a group-mode
+  // regular round (every player writes every slot), so the writing window scales
+  // with the actual per-player workload rather than the slot count.
+  let promptsPerWriter: number;
 
   if (isThriplash) {
     const [prompt] = drawPrompts(room, 1);
     const group = computeThriplashRound(active);
     slots = [makeSlot('group', prompt.text, group.writerIds)];
+    promptsPerWriter = 1;
   } else if (room.mode === 'pairing') {
     const result = computePairingRound(active, room.pairingState!);
     room.pairingState = result.nextState;
     const prompts = drawPrompts(room, result.slots.length);
     slots = result.slots.map((s, i) => makeSlot('pair', prompts[i]?.text ?? '', s.writerIds));
+    promptsPerWriter = 1;
   } else {
-    const [prompt] = drawPrompts(room, 1);
-    const group = computeGroupRound(active);
-    slots = [makeSlot('group', prompt.text, group.writerIds)];
+    // Group mode regular round: several simultaneous full-group prompts, so a big
+    // room gets as much per-round content as a pairing-mode room, not just one.
+    const prompts = drawPrompts(room, GROUP_SLOTS_PER_ROUND);
+    slots = prompts.map((prompt) => {
+      const group = computeGroupRound(active);
+      return makeSlot('group', prompt.text, group.writerIds);
+    });
+    promptsPerWriter = GROUP_SLOTS_PER_ROUND;
   }
 
+  const writingWindowMs = WRITE_TIME_MS * promptsPerWriter;
   const round: RoundState = {
     roundNumber,
     isThriplash,
     slots,
-    writingDeadline: Date.now() + WRITE_TIME_MS,
+    writingDeadline: Date.now() + writingWindowMs,
+    writingWindowMs,
     writingClosed: false,
     nextRevealIndex: 0,
     participantIds: active,

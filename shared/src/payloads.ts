@@ -75,13 +75,19 @@ export interface RoundStartedPayload {
   roundNumber: number;
   phase: 'writing';
   deadlineTimestamp: number;
+  /** Full writing-window length (ms) for this round's TimerBar — longer when a
+   * round has multiple prompts to write, so the countdown reflects the real workload. */
+  totalWritingMs: number;
+}
+
+export interface AssignmentSummary {
+  slotId: string;
+  promptText: string;
 }
 
 export interface RoundYourAssignmentPayload {
-  slotId: string;
-  promptText: string;
-  deadlineTimestamp: number;
-  isBye: boolean;
+  /** One entry per prompt this player must write this round. Empty = sitting out (bye). */
+  assignments: AssignmentSummary[];
 }
 
 export interface RoundWritingProgressPayload {
@@ -121,6 +127,7 @@ export interface ScoreboardUpdatePayload {
 export interface ThriplashStartedPayload {
   deadlineTimestamp: number;
   pointMultiplier: number;
+  totalWritingMs: number;
 }
 
 export interface GameFinishedPayload {

@@ -41,8 +41,8 @@ export function LobbyScreen() {
       </div>
 
       <div className="card" style={{ textAlign: 'center' }}>
-        {state.promptValidation && !state.promptValidation.valid && (
-          <p className="warning">{state.promptValidation.warnings[0]}</p>
+        {state.promptValidation?.warnings[0] && (
+          <p className={state.promptValidation.valid ? 'muted' : 'warning'}>{state.promptValidation.warnings[0]}</p>
         )}
         {error && <p className="warning">{error}</p>}
         <button onClick={startGame} disabled={!canStart || starting}>
