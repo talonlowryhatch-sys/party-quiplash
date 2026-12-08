@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildIndex, matchAnswer, clusterAnswers, pointsFor } from '../matching.js';
+import { QUESTIONS } from '../questions.js';
+
+const q = (p) => buildIndex(QUESTIONS.find((x) => x.prompt.includes(p)).answers);
+
+test('matches exact, aliases, typos, plurals, articles', () => {
+  const r = q('reindeer');
+  assert.equal(matchAnswer(r, 'rudolf'), 'Rudolph');
+  assert.equal(matchAnswer(r, 'Blitzen!'), 'Blitzen');
+  assert.equal(matchAnswer(r, 'Donder'), 'Donner');
+  assert.equal(matchAnswer(r, 'prancr'), 'Prancer');
+  assert.equal(matchAnswer(r, 'Grinch'), null);
+  const m = q('Christmas movie');
+  assert.equal(matchAnswer(m, 'the grinch'), 'How the Grinch Stole Christmas');
+  assert.equal(matchAnswer(m, 'Nightmare before xmas'), null);
+  assert.equal(matchAnswer(m, 'its a wonderful life'), "It's a Wonderful Life");
+  assert.equal(matchAnswer(m, 'polar expres'), 'The Polar Express');
+  const t = q('hang on');
+  assert.equal(matchAnswer(t, 'candy cane'), 'Candy canes');
+  assert.equal(matchAnswer(t, 'baubles'), 'Ornaments|ornament|baubles|bauble|balls|glass balls'.split('|')[0]);
+  const s = q('Santa is called');
+  assert.equal(matchAnswer(s, 'pere noel'), 'Père Noël');
+});
+
+test('clusters and scoring', () => {
+  const cl = clusterAnswers([
+    { pid: 'a', raw: 'Rudolph', canonical: 'Rudolph' },
+    { pid: 'b', raw: 'rudolf', canonical: 'Rudolph' },
+    { pid: 'c', raw: 'socks', canonical: null },
+    { pid: 'd', raw: 'Sock', canonical: null },
+    { pid: 'e', raw: 'coal', canonical: null },
+  ]);
+  assert.equal(cl.length, 3);
+  assert.deepEqual(cl.map((c) => c.pids.length), [2, 2, 1]);
+  assert.equal(pointsFor(1), 1000);
+  assert.equal(pointsFor(2), 500);
+  assert.equal(pointsFor(3), 330);
+});

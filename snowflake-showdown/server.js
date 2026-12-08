@@ -1,0 +1,343 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { networkInterfaces } from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+import { QUESTIONS } from './questions.js';
+import { buildIndex, matchAnswer, clusterAnswers, pointsFor, compact } from './matching.js';
+import { judgeAnswers, aiStatus } from './judge.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT) || 3100;
+const MAX_PLAYERS = 50;
+const AVATARS = ['🎄', '⛄', '🦌', '🎁', '🍪', '🔔', '⭐', '🧦', '🎅', '🤶', '🧝', '❄️', '🍭', '🛷', '🧣', '🕯️', '🥛', '🐧', '🌟', '🎀'];
+
+for (const q of QUESTIONS) q.index = buildIndex(q.answers);
+
+const app = express();
+app.use(express.static(path.join(__dirname, 'public')));
+app.get('/health', (_req, res) => res.send('ok'));
+app.get('/host', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/api/info', (_req, res) => {
+  const ips = Object.values(networkInterfaces())
+    .flat()
+    .filter((i) => i && i.family === 'IPv4' && !i.internal)
+    .map((i) => i.address);
+  res.json({ port: PORT, ips });
+});
+
+const server = createServer(app);
+const io = new Server(server);
+const rooms = new Map();
+
+const shuffle = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const newId = () => crypto.randomBytes(8).toString('hex');
+
+function newCode() {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let code;
+  do code = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+  while (rooms.has(code));
+  return code;
+}
+
+function pickQuestions(n) {
+  return shuffle(QUESTIONS).slice(0, n);
+}
+
+function createRoom() {
+  const room = {
+    code: newCode(),
+    hostToken: newId(),
+    phase: 'lobby', // lobby | question | reveal | final
+    settings: { rounds: 7, seconds: 30 },
+    players: new Map(),
+    questions: [],
+    roundIndex: -1,
+    current: null,
+    history: [],
+    deadline: 0,
+    timer: null,
+    touched: Date.now(),
+  };
+  rooms.set(room.code, room);
+  return room;
+}
+
+// ---------- scoring ----------
+
+function scoreRound(round) {
+  const entries = Object.entries(round.answers).map(([pid, raw]) => {
+    const listed = matchAnswer(round.q.index, raw);
+    if (listed) return { pid, raw, canonical: listed, source: 'list', reason: null };
+    const v = round.verdicts[compact(raw)];
+    if (!v) return { pid, raw, canonical: null, source: 'unchecked', reason: null };
+    // AI-approved answers group under a list label when they name the same thing.
+    const canonical = v.valid ? matchAnswer(round.q.index, v.canonical) || v.canonical || raw.trim() : null;
+    return { pid, raw, canonical, source: 'ai', reason: v.reason };
+  });
+  const clusters = clusterAnswers(entries).map((cl) => {
+    const valid = round.overrides[cl.key] ?? !!cl.canonical;
+    return {
+      key: cl.key,
+      label: cl.label,
+      raws: [...new Set(cl.raws)],
+      pids: cl.pids,
+      valid,
+      source: cl.source,
+      reason: cl.reason,
+      overridden: cl.key in round.overrides,
+      points: valid ? pointsFor(cl.pids.length) : 0,
+    };
+  });
+  clusters.sort((a, b) => b.points - a.points || a.label.localeCompare(b.label));
+  round.clusters = clusters;
+}
+
+function scores(room) {
+  const total = {};
+  const last = {};
+  room.history.forEach((round, i) => {
+    for (const cl of round.clusters || []) {
+      for (const pid of cl.pids) {
+        total[pid] = (total[pid] || 0) + cl.points;
+        if (i === room.history.length - 1) last[pid] = cl.points;
+      }
+    }
+  });
+  return { total, last };
+}
+
+// ---------- state ----------
+
+function snapshot(room) {
+  const { total, last } = scores(room);
+  const showReveal = room.phase === 'reveal' || room.phase === 'final';
+  const players = [...room.players.values()]
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      connected: p.connected,
+      score: total[p.id] || 0,
+      delta: showReveal ? last[p.id] ?? null : null,
+      submitted: room.phase === 'question' && !!room.current && p.id in room.current.answers,
+    }))
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const c = room.current;
+  return {
+    code: room.code,
+    phase: room.phase,
+    settings: room.settings,
+    ai: aiStatus(),
+    roundIndex: room.roundIndex,
+    totalRounds: room.questions.length || room.settings.rounds,
+    players,
+    question: c
+      ? {
+          prompt: c.q.prompt,
+          endsIn: room.phase === 'question' ? Math.max(0, room.deadline - Date.now()) : 0,
+          seconds: room.settings.seconds,
+          answeredCount: Object.keys(c.answers).length,
+        }
+      : null,
+    reveal: showReveal && c ? { clusters: c.clusters, missed: c.missed } : null,
+  };
+}
+
+function broadcast(room) {
+  room.touched = Date.now();
+  io.to(room.code).emit('state', snapshot(room));
+}
+
+// ---------- flow ----------
+
+function startQuestion(room) {
+  room.roundIndex += 1;
+  room.current = { q: room.questions[room.roundIndex], answers: {}, overrides: {}, verdicts: {}, clusters: [], missed: [] };
+  room.phase = 'question';
+  const ms = room.settings.seconds * 1000;
+  room.deadline = Date.now() + ms;
+  clearTimeout(room.timer);
+  room.timer = setTimeout(() => endQuestion(room), ms + 400);
+  broadcast(room);
+}
+
+async function endQuestion(room) {
+  if (room.phase !== 'question') return;
+  clearTimeout(room.timer);
+  const round = room.current;
+  // Answers the built-in list doesn't recognize go to Claude for a verdict.
+  const unknown = Object.values(round.answers).filter((raw) => !matchAnswer(round.q.index, raw));
+  if (unknown.length && aiStatus().enabled) {
+    room.phase = 'judging';
+    broadcast(room);
+    const verdicts = await judgeAnswers(round.q, unknown);
+    for (const [k, v] of verdicts) round.verdicts[k] = v;
+    if (room.current !== round || room.phase !== 'judging') return; // host restarted meanwhile
+  }
+  scoreRound(round);
+  const used = new Set(round.clusters.map((c) => c.label));
+  round.missed = shuffle(round.q.index.labels.filter((l) => !used.has(l))).slice(0, 5);
+  room.history.push(round);
+  room.phase = 'reveal';
+  broadcast(room);
+}
+
+function maybeEndEarly(room) {
+  if (room.phase !== 'question') return;
+  const active = [...room.players.values()].filter((p) => p.connected);
+  if (active.length && active.every((p) => p.id in room.current.answers)) endQuestion(room);
+}
+
+// ---------- sockets ----------
+
+io.on('connection', (socket) => {
+  const hostRoom = () => {
+    const room = rooms.get(socket.data.code);
+    return room && socket.data.host ? room : null;
+  };
+
+  socket.on('host:create', (_payload, ack) => {
+    const room = createRoom();
+    socket.join(room.code);
+    socket.data = { code: room.code, host: true };
+    ack?.({ code: room.code, hostToken: room.hostToken });
+    broadcast(room);
+  });
+
+  socket.on('host:rejoin', ({ code, hostToken } = {}, ack) => {
+    const room = rooms.get(String(code || '').toUpperCase());
+    if (!room || room.hostToken !== hostToken) return ack?.({ error: 'Game not found' });
+    socket.join(room.code);
+    socket.data = { code: room.code, host: true };
+    ack?.({ code: room.code });
+    socket.emit('state', snapshot(room));
+  });
+
+  socket.on('host:settings', ({ rounds, seconds } = {}) => {
+    const room = hostRoom();
+    if (!room || room.phase !== 'lobby') return;
+    if ([5, 7, 10, 12].includes(rounds)) room.settings.rounds = rounds;
+    if ([20, 30, 45, 60].includes(seconds)) room.settings.seconds = seconds;
+    broadcast(room);
+  });
+
+  socket.on('host:start', () => {
+    const room = hostRoom();
+    if (!room || room.phase !== 'lobby' || room.players.size === 0) return;
+    room.questions = pickQuestions(room.settings.rounds);
+    room.roundIndex = -1;
+    room.history = [];
+    startQuestion(room);
+  });
+
+  socket.on('host:endEarly', () => {
+    const room = hostRoom();
+    if (room) endQuestion(room);
+  });
+
+  socket.on('host:toggle', ({ key } = {}) => {
+    const room = hostRoom();
+    if (!room || room.phase !== 'reveal') return;
+    const round = room.current;
+    const cl = round.clusters.find((c) => c.key === key);
+    if (!cl) return;
+    round.overrides[key] = !cl.valid;
+    scoreRound(round);
+    broadcast(room);
+  });
+
+  socket.on('host:next', () => {
+    const room = hostRoom();
+    if (!room || room.phase !== 'reveal') return;
+    if (room.roundIndex + 1 < room.questions.length) startQuestion(room);
+    else {
+      room.phase = 'final';
+      broadcast(room);
+    }
+  });
+
+  socket.on('host:restart', () => {
+    const room = hostRoom();
+    if (!room) return;
+    clearTimeout(room.timer);
+    Object.assign(room, { phase: 'lobby', questions: [], roundIndex: -1, current: null, history: [] });
+    broadcast(room);
+  });
+
+  socket.on('host:kick', ({ playerId } = {}) => {
+    const room = hostRoom();
+    const p = room?.players.get(playerId);
+    if (!p) return;
+    room.players.delete(playerId);
+    if (p.socketId) io.to(p.socketId).emit('kicked');
+    broadcast(room);
+    maybeEndEarly(room);
+  });
+
+  socket.on('player:join', ({ code, name, playerId } = {}, ack) => {
+    const room = rooms.get(String(code || '').toUpperCase().trim());
+    if (!room) return ack?.({ error: 'No game with that code. Check the big screen!' });
+    let p = playerId ? room.players.get(playerId) : null;
+    if (!p) {
+      name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+      if (!name) return ack?.({ error: 'Pick a name first.' });
+      if ([...room.players.values()].some((x) => x.name.toLowerCase() === name.toLowerCase()))
+        return ack?.({ error: 'Someone already has that name.' });
+      if (room.players.size >= MAX_PLAYERS) return ack?.({ error: 'This game is full.' });
+      p = { id: newId(), name, avatar: AVATARS[room.players.size % AVATARS.length], connected: true };
+      room.players.set(p.id, p);
+    }
+    p.socketId = socket.id;
+    p.connected = true;
+    socket.join(room.code);
+    socket.data = { code: room.code, playerId: p.id };
+    ack?.({ ok: true, playerId: p.id, name: p.name, code: room.code });
+    broadcast(room);
+  });
+
+  socket.on('player:answer', ({ text } = {}, ack) => {
+    const room = rooms.get(socket.data.code);
+    const pid = socket.data.playerId;
+    if (!room || !pid || room.phase !== 'question' || !room.players.has(pid)) return ack?.({ error: 'Too late!' });
+    const clean = String(text || '').trim().slice(0, 60);
+    if (!clean) return ack?.({ error: 'Type an answer first.' });
+    room.current.answers[pid] = clean;
+    ack?.({ ok: true });
+    broadcast(room);
+    maybeEndEarly(room);
+  });
+
+  socket.on('disconnect', () => {
+    const room = rooms.get(socket.data?.code);
+    const p = room?.players.get(socket.data.playerId);
+    if (p && p.socketId === socket.id) {
+      p.connected = false;
+      broadcast(room);
+      maybeEndEarly(room);
+    }
+  });
+});
+
+// Drop rooms idle for 4 hours.
+setInterval(() => {
+  const cutoff = Date.now() - 4 * 60 * 60 * 1000;
+  for (const [code, room] of rooms) {
+    if (room.touched < cutoff) {
+      clearTimeout(room.timer);
+      rooms.delete(code);
+    }
+  }
+}, 10 * 60 * 1000).unref();
+
+server.listen(PORT, () => console.log(`Snowflake Showdown on http://localhost:${PORT}  (host screen: /host)`));
