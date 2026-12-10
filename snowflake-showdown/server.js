@@ -59,7 +59,7 @@ function createRoom() {
     code: newCode(),
     hostToken: newId(),
     phase: 'lobby', // lobby | question | reveal | final
-    settings: { rounds: 7, seconds: 30 },
+    settings: { rounds: 7, seconds: 25 },
     players: new Map(),
     questions: [],
     roundIndex: -1,
@@ -228,7 +228,7 @@ io.on('connection', (socket) => {
     const room = hostRoom();
     if (!room || room.phase !== 'lobby') return;
     if ([5, 7, 10, 12].includes(rounds)) room.settings.rounds = rounds;
-    if ([20, 30, 45, 60].includes(seconds)) room.settings.seconds = seconds;
+    if ([20, 25, 30, 45, 60].includes(seconds)) room.settings.seconds = seconds;
     broadcast(room);
   });
 

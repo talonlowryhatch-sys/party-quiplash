@@ -174,7 +174,7 @@
           <div id="qr"></div>
           <div class="settings">
             <label>Rounds <select data-set="rounds">${opt([5, 7, 10, 12], s.rounds, '')}</select></label>
-            <label>Time per question <select data-set="seconds">${opt([20, 30, 45, 60], s.seconds, 's')}</select></label>
+            <label>Time per question <select data-set="seconds">${opt([20, 25, 30, 45, 60], s.seconds, 's')}</select></label>
           </div>
           <div class="ai-badge ${state.ai.enabled ? 'on' : 'off'}">${state.ai.enabled ? '🤖 AI answer checking is on' : `⚠️ AI answer checking is off: ${esc(state.ai.reason)}. Only answers on the built-in list will count automatically.`}</div>
         </div>
