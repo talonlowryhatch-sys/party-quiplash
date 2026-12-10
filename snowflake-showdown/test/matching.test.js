@@ -6,12 +6,12 @@ import { QUESTIONS } from '../questions.js';
 const q = (p) => buildIndex(QUESTIONS.find((x) => x.prompt.includes(p)).answers);
 
 test('matches exact, aliases, typos, plurals, articles', () => {
-  const r = q('reindeer');
+  const r = q('Christmas character');
   assert.equal(matchAnswer(r, 'rudolf'), 'Rudolph');
   assert.equal(matchAnswer(r, 'Blitzen!'), 'Blitzen');
   assert.equal(matchAnswer(r, 'Donder'), 'Donner');
   assert.equal(matchAnswer(r, 'prancr'), 'Prancer');
-  assert.equal(matchAnswer(r, 'Grinch'), null);
+  assert.equal(matchAnswer(r, 'Darth Vader'), null);
   const m = q('Christmas movie');
   assert.equal(matchAnswer(m, 'the grinch'), 'How the Grinch Stole Christmas');
   assert.equal(matchAnswer(m, 'Nightmare before xmas'), null);
