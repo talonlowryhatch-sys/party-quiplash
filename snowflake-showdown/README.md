@@ -3,10 +3,11 @@
 A Christmas party game where the **rarest right answer wins**. One big screen hosts; everyone plays on their phone.
 
 ## How it plays
-- Each round asks something like *"Name one of Santa's reindeer."*
+- Each round asks something like *"Name a Christmas movie."*
 - A correct answer nobody else gave is a **Snowflake**: 1,000 points. Answers that match someone else's split the points (2 people → 500 each, 3 → 330…).
 - Every question has real, checkable answers. Answers on the built-in list score instantly (typos and alternate spellings are forgiven).
-- Anything **not** on the list is checked by AI (Claude) at the end of the round. It decides whether the answer is real and correct, groups different spellings of the same thing, and shows a short reason on the reveal screen.
+- Anything **not** on the list is checked by AI (Claude) the moment it's submitted (about 3–4 seconds). A wrong answer bounces back with the reason, and the player can try again while time is left. Claude also groups different spellings of the same thing and shows a short reason on the reveal screen.
+- **Speed bonus:** a correct answer also earns up to 500 extra points, depending on how much time was left when it was submitted (a wrong first try doesn't hurt, but the clock keeps running). Change `SPEED_BONUS` in `server.js` to adjust it, or set it to 0 to turn it off.
 - On the reveal screen, the host can still **click any answer to accept or reject it** and overrule the list or the AI.
 
 ## Run it

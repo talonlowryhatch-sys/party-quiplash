@@ -7,11 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { QUESTIONS } from './questions.js';
 import { buildIndex, matchAnswer, clusterAnswers, pointsFor, compact } from './matching.js';
-import { judgeAnswers, aiStatus } from './judge.js';
+import { judgeAnswers, judgeOne, aiStatus } from './judge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3100;
 const MAX_PLAYERS = 50;
+const SPEED_BONUS = 500; // max extra points for answering instantly; shrinks to 0 at the buzzer
 const AVATARS = ['🎄', '⛄', '🦌', '🎁', '🍪', '🔔', '⭐', '🧦', '🎅', '🤶', '🧝', '❄️', '🍭', '🛷', '🧣', '🕯️', '🥛', '🐧', '🌟', '🎀'];
 
 for (const q of QUESTIONS) q.index = buildIndex(q.answers);
@@ -85,9 +86,15 @@ function scoreRound(round) {
     const canonical = v.valid ? matchAnswer(round.q.index, v.canonical) || v.canonical || raw.trim() : null;
     return { pid, raw, canonical, source: 'ai', reason: v.reason };
   });
+  // Speed bonus: share of the clock still left when the (accepted) answer came in.
+  const speedFor = (pid) => {
+    const left = 1 - Math.min(1, (round.times[pid] ?? round.ms) / round.ms);
+    return Math.round((SPEED_BONUS * left) / 10) * 10;
+  };
   const clusters = clusterAnswers(entries).map((cl) => {
     const valid = round.overrides[cl.key] ?? !!cl.canonical;
     return {
+      speed: valid ? Object.fromEntries(cl.pids.map((pid) => [pid, speedFor(pid)])) : {},
       key: cl.key,
       label: cl.label,
       raws: [...new Set(cl.raws)],
@@ -109,8 +116,9 @@ function scores(room) {
   room.history.forEach((round, i) => {
     for (const cl of round.clusters || []) {
       for (const pid of cl.pids) {
-        total[pid] = (total[pid] || 0) + cl.points;
-        if (i === room.history.length - 1) last[pid] = cl.points;
+        const pts = cl.points + (cl.speed?.[pid] || 0);
+        total[pid] = (total[pid] || 0) + pts;
+        if (i === room.history.length - 1) last[pid] = pts;
       }
     }
   });
@@ -163,9 +171,13 @@ function broadcast(room) {
 
 function startQuestion(room) {
   room.roundIndex += 1;
-  room.current = { q: room.questions[room.roundIndex], answers: {}, overrides: {}, verdicts: {}, clusters: [], missed: [] };
-  room.phase = 'question';
   const ms = room.settings.seconds * 1000;
+  room.current = {
+    q: room.questions[room.roundIndex], answers: {}, overrides: {}, verdicts: {}, clusters: [], missed: [],
+    startedAt: Date.now(), ms, times: {}, // ms after the start that each accepted answer arrived
+    pending: new Set(), // answer checks still waiting on Claude
+  };
+  room.phase = 'question';
   room.deadline = Date.now() + ms;
   clearTimeout(room.timer);
   room.timer = setTimeout(() => endQuestion(room), ms + 400);
@@ -176,8 +188,15 @@ async function endQuestion(room) {
   if (room.phase !== 'question') return;
   clearTimeout(room.timer);
   const round = room.current;
-  // Answers the built-in list doesn't recognize go to Claude for a verdict.
-  const unknown = Object.values(round.answers).filter((raw) => !matchAnswer(round.q.index, raw));
+  // Let answers submitted before the buzzer finish their check first.
+  if (round.pending.size) {
+    room.phase = 'judging';
+    broadcast(room);
+    await Promise.allSettled([...round.pending]);
+    if (room.current !== round || room.phase !== 'judging') return; // host restarted meanwhile
+  }
+  // Anything still unchecked (e.g. a check that timed out) gets one more try.
+  const unknown = Object.values(round.answers).filter((raw) => !matchAnswer(round.q.index, raw) && !round.verdicts[compact(raw)]);
   if (unknown.length && aiStatus().enabled) {
     room.phase = 'judging';
     broadcast(room);
@@ -312,10 +331,30 @@ io.on('connection', (socket) => {
     if (!room || !pid || room.phase !== 'question' || !room.players.has(pid)) return ack?.({ error: 'Too late!' });
     const clean = String(text || '').trim().slice(0, 60);
     if (!clean) return ack?.({ error: 'Type an answer first.' });
-    room.current.answers[pid] = clean;
-    ack?.({ ok: true });
-    broadcast(room);
-    maybeEndEarly(room);
+    const round = room.current;
+    const elapsed = Date.now() - round.startedAt; // speed counts from when it arrived, not when the check finished
+    const accept = () => {
+      round.answers[pid] = clean;
+      round.times[pid] = elapsed;
+      ack?.({ ok: true });
+      broadcast(room);
+      maybeEndEarly(room);
+    };
+    if (matchAnswer(round.q.index, clean) || !aiStatus().enabled) return accept();
+    // Not on the list: ask Claude now, so a wrong answer can be retried while time is left.
+    const check = (async () => {
+      const v = await judgeOne(round.q, clean);
+      if (room.current !== round || !['question', 'judging'].includes(room.phase)) return ack?.({ error: 'Too late!' });
+      if (v) round.verdicts[compact(clean)] = v;
+      if (v && !v.valid) {
+        const open = room.phase === 'question';
+        const why = (v.reason || "That one doesn't count").replace(/[.!?\s]*$/, '.');
+        return ack?.({ error: `${why}${open ? ' Try again!' : ''}`, retry: open });
+      }
+      accept(); // valid, or Claude couldn't decide in time (the host decides those)
+    })();
+    round.pending.add(check);
+    check.finally(() => round.pending.delete(check));
   });
 
   socket.on('disconnect', () => {

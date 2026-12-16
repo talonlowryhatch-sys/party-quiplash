@@ -188,3 +188,7 @@ button, input, select { font: inherit; }
 .ai-note.yes { color: #1767a6; }
 .ai-note.no { color: var(--no); }
 .checking { animation: bounce 1s ease-in-out infinite; }
+
+/* speed bonus */
+.spd { color: #b7791f; font-weight: 900; white-space: nowrap; }
+.split { margin-top: 6px; font-size: 15px; font-weight: 700; opacity: 0.75; }

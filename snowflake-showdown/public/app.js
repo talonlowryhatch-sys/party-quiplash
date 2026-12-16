@@ -154,8 +154,8 @@
       <button class="btn big gold" data-act="create">Host a game</button>
       <div class="steps">
         <div class="card"><div class="num">📱</div><h2>Join</h2>Everyone joins on their phone with the room code. No app or account needed.</div>
-        <div class="card"><div class="num">🎄</div><h2>Answer</h2>Each round asks something like <i>“Name a Christmas movie.”</i> Type any correct answer. AI checks anything that isn't on our list.</div>
-        <div class="card"><div class="num">❄️</div><h2>Be rare</h2>A correct answer nobody else gave scores <b>1,000</b>. Answers that match someone else's split the points.</div>
+        <div class="card"><div class="num">🎄</div><h2>Answer</h2>Each round asks something like <i>“Name a Christmas movie.”</i> Type any correct answer. Wrong? You'll see why and can try again while the clock runs.</div>
+        <div class="card"><div class="num">❄️</div><h2>Be rare</h2>A correct answer nobody else gave scores <b>1,000</b>. Answers that match someone else's split the points. Answer fast for up to <b>500</b> bonus points ⚡</div>
       </div>
     </div>`;
   }
@@ -221,7 +221,7 @@
         <div class="pts">${ptsLabel}</div>
         <div class="label">${esc(c.label)}</div>
         ${alts.length ? `<div class="alt">typed: ${alts.map(esc).join(', ')}</div>` : ''}
-        <div class="who">${names(c.pids)}${c.pids.length > 1 ? ` · ${c.pids.length} matched` : ''}</div>
+        <div class="who">${c.pids.map((id) => names([id]) + (c.valid && c.speed?.[id] ? ` <span class="spd">⚡+${fmt(c.speed[id])}</span>` : '')).join(', ')}${c.pids.length > 1 ? ` · ${c.pids.length} matched` : ''}</div>
         ${snow ? '<div class="tag">❄ Snowflake! Nobody else had it</div>' : ''}
         ${c.overridden ? `<div class="ovr">Host ${c.valid ? 'accepted' : 'rejected'}</div>`
           : c.source === 'ai' ? `<div class="ai-note ${c.valid ? 'yes' : 'no'}">🤖 ${c.valid ? 'AI verified' : 'AI rejected'}${c.reason ? `: ${esc(c.reason)}` : ''}</div>`
@@ -374,10 +374,16 @@
     const mine = r.clusters.find((c) => c.pids.includes(p.id));
     const rank = rankOf(p);
     let headline, big, note;
-    if (!mine) { headline = 'No answer this round'; big = '0'; note = 'Too slow! 🐌'; }
+    if (!mine) { headline = 'No answer counted this round'; big = '0'; note = 'Out of time! 🐌'; }
     else if (!mine.valid) { headline = `“${esc(mine.raws[0])}”`; big = '0'; note = mine.reason && mine.source === 'ai' && !mine.overridden ? `Didn’t count ❌ ${esc(mine.reason)}` : 'That one didn’t count ❌'; }
-    else if (mine.pids.length === 1) { headline = `“${esc(mine.label)}”`; big = `+${fmt(mine.points)}`; note = '❄ Snowflake! Nobody else said it'; }
-    else { headline = `“${esc(mine.label)}”`; big = `+${fmt(mine.points)}`; note = `Matched with ${mine.pids.length - 1} other${mine.pids.length > 2 ? 's' : ''}: ${names(mine.pids.filter((id) => id !== p.id))}`; }
+    else {
+      const speed = mine.speed?.[p.id] || 0;
+      headline = `“${esc(mine.label)}”`;
+      big = `+${fmt(mine.points + speed)}`;
+      note = (mine.pids.length === 1 ? '❄ Snowflake! Nobody else said it'
+        : `Matched with ${mine.pids.length - 1} other${mine.pids.length > 2 ? 's' : ''}: ${names(mine.pids.filter((id) => id !== p.id))}`)
+        + `<div class="split">${fmt(mine.points)} rarity + ${fmt(speed)} speed ⚡</div>`;
+    }
     return `<div class="card center" style="display:flex;flex-direction:column;margin-top:20px">
         <div class="result-label">${headline}</div>
         <div class="result-big">${big}</div>
@@ -445,11 +451,22 @@
       });
     }
     if (e.target.id === 'answerForm') {
-      const text = document.getElementById('answer').value.trim();
+      const input = document.getElementById('answer');
+      const btn = e.target.querySelector('button[type=submit]');
+      const text = input.value.trim();
       if (!text) { err.textContent = 'Type an answer first.'; return; }
-      save('ss-answer', { round: state.roundIndex, text });
+      if (btn.disabled) return;
+      const round = state.roundIndex;
+      btn.disabled = true; btn.textContent = 'Checking… 🤖'; err.textContent = '';
       socket.emit('player:answer', { text }, (res) => {
-        if (res?.error) { err.textContent = res.error; return; }
+        btn.disabled = false; btn.textContent = 'Lock it in';
+        if (res?.error) {
+          // Wrong answer: show why and let them try again while the clock runs.
+          err.textContent = `❌ ${res.error}`;
+          if (res.retry) { input.focus(); input.select(); }
+          return;
+        }
+        save('ss-answer', { round, text });
         editing = false; viewKey = ''; render();
       });
     }

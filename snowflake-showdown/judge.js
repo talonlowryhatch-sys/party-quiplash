@@ -67,7 +67,7 @@ export function _setClient(c) {
  * Returns Map<compactAnswer, { valid, canonical, reason }>. Never throws; on any
  * failure the returned map simply lacks entries and the host can decide by hand.
  */
-export async function judgeAnswers(question, raws, { force = false } = {}) {
+export async function judgeAnswers(question, raws, { force = false, timeoutMs } = {}) {
   const out = new Map();
   const todo = [];
   for (const raw of raws) {
@@ -96,7 +96,7 @@ export async function judgeAnswers(question, raws, { force = false } = {}) {
       output_config: { effort: 'low', format: betaZodOutputFormat(Verdicts) },
       system: SYSTEM,
       messages: [{ role: 'user', content: user }],
-    });
+    }, timeoutMs ? { timeout: timeoutMs, maxRetries: 0 } : undefined);
     if (res.stop_reason === 'refusal') {
       console.warn('[judge] request declined:', res.stop_details?.category);
       return out;
@@ -125,4 +125,16 @@ export async function judgeAnswers(question, raws, { force = false } = {}) {
     }
   }
   return out;
+}
+
+// One answer, checked the moment a player submits it. Identical answers submitted
+// at the same time share one request. Resolves to the verdict, or undefined if
+// Claude couldn't decide in time (the host decides those on the reveal screen).
+const inflight = new Map();
+export function judgeOne(question, raw, timeoutMs = 12_000) {
+  const key = `${question.prompt}|${compact(raw)}`;
+  if (!inflight.has(key)) {
+    inflight.set(key, judgeAnswers(question, [raw], { timeoutMs }).finally(() => inflight.delete(key)));
+  }
+  return inflight.get(key).then((m) => m.get(compact(raw)));
 }
