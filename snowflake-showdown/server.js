@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { QUESTIONS } from './questions.js';
@@ -13,9 +14,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3100;
 const MAX_PLAYERS = 50;
 const SPEED_BONUS = 500; // max extra points for answering instantly; shrinks to 0 at the buzzer
+// Depth bonus by how common the answer is among Americans (tier 1 = obvious, 5 = deep cut).
+const DEPTH_BONUS = { 1: 0, 2: 100, 3: 200, 4: 350, 5: 500 };
 const AVATARS = ['🎄', '⛄', '🦌', '🎁', '🍪', '🔔', '⭐', '🧦', '🎅', '🤶', '🧝', '❄️', '🍭', '🛷', '🧣', '🕯️', '🥛', '🐧', '🌟', '🎀'];
 
-for (const q of QUESTIONS) q.index = buildIndex(q.answers);
+// Tiers for built-in answers, rated ahead of time by `npm run rate`.
+const TIERS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tiers.json');
+const TIERS = existsSync(TIERS_FILE) ? JSON.parse(readFileSync(TIERS_FILE, 'utf8')) : {};
+for (const q of QUESTIONS) {
+  q.index = buildIndex(q.answers);
+  q.tiers = TIERS[q.prompt] || {};
+}
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
@@ -79,12 +88,14 @@ function createRoom() {
 function scoreRound(round) {
   const entries = Object.entries(round.answers).map(([pid, raw]) => {
     const listed = matchAnswer(round.q.index, raw);
-    if (listed) return { pid, raw, canonical: listed, source: 'list', reason: null };
+    if (listed) return { pid, raw, canonical: listed, source: 'list', reason: null, tier: round.q.tiers[listed] };
     const v = round.verdicts[compact(raw)];
     if (!v) return { pid, raw, canonical: null, source: 'unchecked', reason: null };
     // AI-approved answers group under a list label when they name the same thing.
-    const canonical = v.valid ? matchAnswer(round.q.index, v.canonical) || v.canonical || raw.trim() : null;
-    return { pid, raw, canonical, source: 'ai', reason: v.reason };
+    const onList = v.valid ? matchAnswer(round.q.index, v.canonical) : null;
+    const canonical = v.valid ? onList || v.canonical || raw.trim() : null;
+    // Same answer, same tier: prefer the pre-rated list tier when Claude matched a list answer.
+    return { pid, raw, canonical, source: 'ai', reason: v.reason, tier: (onList && round.q.tiers[onList]) || v.tier };
   });
   // Speed bonus: share of the clock still left when the (accepted) answer came in.
   const speedFor = (pid) => {
@@ -95,6 +106,8 @@ function scoreRound(round) {
     const valid = round.overrides[cl.key] ?? !!cl.canonical;
     return {
       speed: valid ? Object.fromEntries(cl.pids.map((pid) => [pid, speedFor(pid)])) : {},
+      tier: valid ? cl.tier || null : null,
+      depth: valid ? DEPTH_BONUS[cl.tier] || 0 : 0,
       key: cl.key,
       label: cl.label,
       raws: [...new Set(cl.raws)],
@@ -106,7 +119,7 @@ function scoreRound(round) {
       points: valid ? pointsFor(cl.pids.length) : 0,
     };
   });
-  clusters.sort((a, b) => b.points - a.points || a.label.localeCompare(b.label));
+  clusters.sort((a, b) => b.points + b.depth - (a.points + a.depth) || a.label.localeCompare(b.label));
   round.clusters = clusters;
 }
 
@@ -116,7 +129,7 @@ function scores(room) {
   room.history.forEach((round, i) => {
     for (const cl of round.clusters || []) {
       for (const pid of cl.pids) {
-        const pts = cl.points + (cl.speed?.[pid] || 0);
+        const pts = cl.points + (cl.depth || 0) + (cl.speed?.[pid] || 0);
         total[pid] = (total[pid] || 0) + pts;
         if (i === room.history.length - 1) last[pid] = pts;
       }

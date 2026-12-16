@@ -11,6 +11,13 @@ import { compact } from './matching.js';
 
 const MODEL = 'claude-opus-5-5';
 
+// How common an answer is among American players. Shared with scripts/rate-answers.mjs,
+// which rates the built-in lists ahead of time, so both use the same scale.
+export const RATING_GUIDE = `Rate how common each answer is in a party game played by American adults at a U.S. company.
+Imagine surveying 100 typical American adults and asking each for one answer to the prompt, Family Feud style.
+tier 1 = one of the top answers most people say first; 2 = common; 3 = moderately common; 4 = uncommon but known; 5 = rare, few Americans would think of it.
+Judge from an American point of view: an answer that is common in another country but rarely known in the U.S. is rare here.`;
+
 const Verdicts = z.object({
   verdicts: z.array(
     z.object({
@@ -18,6 +25,7 @@ const Verdicts = z.object({
       valid: z.boolean().describe('True only if it is a real, factually correct answer to the prompt'),
       canonical: z.string().describe('Standard, properly spelled name of the thing; reuse an example label when it is the same thing'),
       reason: z.string().describe('At most 12 words, shown to players'),
+      tier: z.number().int().min(1).max(5).describe('How common this answer is among Americans (only meaningful when valid)'),
     })
   ),
 });
@@ -30,6 +38,9 @@ Judge each answer:
 - valid: false for jokes, made-up things, wrong facts, things that only loosely relate to Christmas, vague non-answers ("stuff", "a movie"), or answers that do not fit the category.
 - canonical: the standard, correctly spelled name, so that two players who typed the same thing in different ways get grouped together. If the answer is the same thing as one of the example accepted answers, use that example's label exactly.
 - reason: a short, friendly note players will see, such as "Released in 1983, set at Christmas" or "Not a reindeer, Grinch's dog".
+
+- tier: for valid answers, how common the answer is:
+${RATING_GUIDE}
 
 Return one verdict per player answer, in the same order, with "answer" copied exactly.`;
 
@@ -106,7 +117,7 @@ export async function judgeAnswers(question, raws, { force = false, timeoutMs } 
       // Match by exact text first, fall back to position.
       const v = verdicts.find((x) => x.answer === raw) || verdicts[i];
       if (!v) return;
-      const verdict = { valid: !!v.valid, canonical: (v.canonical || raw).trim(), reason: (v.reason || '').trim().slice(0, 90) };
+      const verdict = { valid: !!v.valid, canonical: (v.canonical || raw).trim(), reason: (v.reason || '').trim().slice(0, 90), tier: v.tier };
       const key = compact(raw);
       out.set(key, verdict);
       cache.set(`${question.prompt}|${key}`, verdict);

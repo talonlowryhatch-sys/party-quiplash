@@ -26,6 +26,9 @@
   const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][((n % 100) - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
   const fmt = (n) => Number(n || 0).toLocaleString();
   const playerById = (id) => state?.players.find((p) => p.id === id);
+  // How common the answer is among Americans (rated by Claude), with its bonus.
+  const TIERS = { 1: '🎄 Classic', 2: '⭐ Popular', 3: '✨ Clever', 4: '💎 Deep cut', 5: '❄️ One in a Snowstorm' };
+  const tierBadge = (c) => c.valid && c.tier ? `<div class="tier t${c.tier}">${TIERS[c.tier]}${c.depth ? ` +${fmt(c.depth)}` : ''}</div>` : '';
   const names = (ids) => ids.map((id) => { const p = playerById(id); return p ? `${p.avatar} ${esc(p.name)}` : ''; }).join(', ');
 
   function startTimer(endsIn, total) {
@@ -155,7 +158,7 @@
       <div class="steps">
         <div class="card"><div class="num">📱</div><h2>Join</h2>Everyone joins on their phone with the room code. No app or account needed.</div>
         <div class="card"><div class="num">🎄</div><h2>Answer</h2>Each round asks something like <i>“Name a Christmas movie.”</i> Type any correct answer. Wrong? You'll see why and can try again while the clock runs.</div>
-        <div class="card"><div class="num">❄️</div><h2>Be rare</h2>A correct answer nobody else gave scores <b>1,000</b>. Answers that match someone else's split the points. Answer fast for up to <b>500</b> bonus points ⚡</div>
+        <div class="card"><div class="num">❄️</div><h2>Be rare</h2>A correct answer nobody else gave scores <b>1,000</b>. Answers that match someone else's split the points. Deep cuts most Americans wouldn't think of earn up to <b>500</b> more, and answering fast adds up to <b>500</b> ⚡</div>
       </div>
     </div>`;
   }
@@ -216,13 +219,14 @@
     return clusters.map((c, i) => {
       const snow = c.valid && c.pids.length === 1;
       const alts = c.raws.filter((r) => r.toLowerCase() !== c.label.toLowerCase());
-      const ptsLabel = c.valid ? `+${fmt(c.points)}` : '✗';
+      const ptsLabel = c.valid ? `+${fmt(c.points + (c.depth || 0))}` : '✗';
       return `<${host ? 'button' : 'div'} class="ans ${snow ? 'snowflake' : ''} ${c.valid ? '' : 'invalid'}" style="animation-delay:${i * 60}ms" ${host ? `data-toggle="${esc(c.key)}" title="Click to ${c.valid ? 'reject' : 'accept'} this answer"` : ''}>
         <div class="pts">${ptsLabel}</div>
         <div class="label">${esc(c.label)}</div>
         ${alts.length ? `<div class="alt">typed: ${alts.map(esc).join(', ')}</div>` : ''}
         <div class="who">${c.pids.map((id) => names([id]) + (c.valid && c.speed?.[id] ? ` <span class="spd">⚡+${fmt(c.speed[id])}</span>` : '')).join(', ')}${c.pids.length > 1 ? ` · ${c.pids.length} matched` : ''}</div>
         ${snow ? '<div class="tag">❄ Snowflake! Nobody else had it</div>' : ''}
+        ${tierBadge(c)}
         ${c.overridden ? `<div class="ovr">Host ${c.valid ? 'accepted' : 'rejected'}</div>`
           : c.source === 'ai' ? `<div class="ai-note ${c.valid ? 'yes' : 'no'}">🤖 ${c.valid ? 'AI verified' : 'AI rejected'}${c.reason ? `: ${esc(c.reason)}` : ''}</div>`
           : !c.valid ? '<div class="ovr">Not on our list (unchecked)</div>' : ''}
@@ -379,10 +383,12 @@
     else {
       const speed = mine.speed?.[p.id] || 0;
       headline = `“${esc(mine.label)}”`;
-      big = `+${fmt(mine.points + speed)}`;
+      const depth = mine.depth || 0;
+      big = `+${fmt(mine.points + depth + speed)}`;
       note = (mine.pids.length === 1 ? '❄ Snowflake! Nobody else said it'
         : `Matched with ${mine.pids.length - 1} other${mine.pids.length > 2 ? 's' : ''}: ${names(mine.pids.filter((id) => id !== p.id))}`)
-        + `<div class="split">${fmt(mine.points)} rarity + ${fmt(speed)} speed ⚡</div>`;
+        + (mine.tier ? `<div class="tier t${mine.tier}" style="margin-top:8px">${TIERS[mine.tier]}</div>` : '')
+        + `<div class="split">${fmt(mine.points)} rarity${depth ? ` + ${fmt(depth)} depth` : ''} + ${fmt(speed)} speed ⚡</div>`;
     }
     return `<div class="card center" style="display:flex;flex-direction:column;margin-top:20px">
         <div class="result-label">${headline}</div>

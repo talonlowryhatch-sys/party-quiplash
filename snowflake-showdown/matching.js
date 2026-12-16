@@ -98,6 +98,7 @@ export function clusterAnswers(entries) {
         label: e.canonical || e.raw.trim(),
         source: e.source,
         reason: e.reason,
+        tier: e.tier,
         pids: [],
         raws: [],
       };
