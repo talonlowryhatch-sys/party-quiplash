@@ -154,7 +154,7 @@
       <button class="btn big gold" data-act="create">Host a game</button>
       <div class="steps">
         <div class="card"><div class="num">📱</div><h2>Join</h2>Everyone joins on their phone with the room code. No app or account needed.</div>
-        <div class="card"><div class="num">🎄</div><h2>Answer</h2>Each round asks something like <i>“Name one of Santa's reindeer.”</i> Type any correct answer. AI checks anything that isn't on our list.</div>
+        <div class="card"><div class="num">🎄</div><h2>Answer</h2>Each round asks something like <i>“Name a Christmas movie.”</i> Type any correct answer. AI checks anything that isn't on our list.</div>
         <div class="card"><div class="num">❄️</div><h2>Be rare</h2>A correct answer nobody else gave scores <b>1,000</b>. Answers that match someone else's split the points.</div>
       </div>
     </div>`;
@@ -230,9 +230,13 @@
     }).join('');
   }
 
+  // Tied scores share a place: 2,500 / 2,500 / 0 ranks as 1, 1, 3.
+  const rankOf = (p) => 1 + state.players.filter((x) => x.score > p.score).length;
+  const tiedWith = (p) => state.players.filter((x) => x.score === p.score).length > 1;
+
   function leaderboard(showDelta) {
-    return `<div class="card board"><h2>Leaderboard</h2><ol>${state.players.map((p, i) => `
-      <li><span class="rank">${i + 1}</span><span>${p.avatar}</span><span class="nm">${esc(p.name)}</span>
+    return `<div class="card board"><h2>Leaderboard</h2><ol>${state.players.map((p) => `
+      <li><span class="rank">${rankOf(p)}</span><span>${p.avatar}</span><span class="nm">${esc(p.name)}</span>
       ${showDelta && p.delta ? `<span class="dl">+${fmt(p.delta)}</span>` : '<span class="dl"></span>'}
       <span class="sc">${fmt(p.score)}</span></li>`).join('')}</ol></div>`;
   }
@@ -276,15 +280,20 @@
 
   function podium() {
     const [a, b, c] = state.players;
-    const step = (p, cls, n) => p ? `<div class="step ${cls}"><span class="av">${p.avatar}</span><div class="who">${esc(p.name)}<br><span style="color:var(--gold)">${fmt(p.score)}</span></div><div class="block">${n}</div></div>` : '';
-    return `<div class="podium">${step(b, 'p2', 2)}${step(a, 'p1', 1)}${step(c, 'p3', 3)}</div>`;
+    const step = (p, cls) => p ? `<div class="step ${cls}"><span class="av">${p.avatar}</span><div class="who">${esc(p.name)}<br><span style="color:var(--gold)">${fmt(p.score)}</span></div><div class="block">${rankOf(p)}</div></div>` : '';
+    return `<div class="podium">${step(b, 'p2')}${step(a, 'p1')}${step(c, 'p3')}</div>`;
   }
 
   function hostFinal() {
-    const w = state.players[0];
+    const top = state.players[0];
+    const winners = top && top.score > 0 ? state.players.filter((p) => p.score === top.score) : [];
+    const names = winners.map((p) => esc(p.name));
+    const title = !winners.length ? 'Game over!'
+      : winners.length === 1 ? `${names[0]} wins!`
+      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} tie!`;
     return `<div class="wrap center">
-      <h1 class="logo" style="font-size:clamp(44px,7vw,84px)">${w ? `${esc(w.name)} wins!` : 'Game over!'}</h1>
-      <p class="tagline">The most original elf in the workshop 🎄</p>
+      <h1 class="logo" style="font-size:clamp(44px,7vw,84px)">${title}</h1>
+      <p class="tagline">${winners.length > 1 ? 'The most original elves in the workshop 🎄' : 'The most original elf in the workshop 🎄'}</p>
       ${podium()}
       <div style="width:100%;max-width:520px;text-align:left">${leaderboard(false)}</div>
       <div class="row" style="justify-content:center;margin-top:24px">
@@ -363,7 +372,7 @@
   function playerReveal(p) {
     const r = state.reveal;
     const mine = r.clusters.find((c) => c.pids.includes(p.id));
-    const rank = state.players.findIndex((x) => x.id === p.id) + 1;
+    const rank = rankOf(p);
     let headline, big, note;
     if (!mine) { headline = 'No answer this round'; big = '0'; note = 'Too slow! 🐌'; }
     else if (!mine.valid) { headline = `“${esc(mine.raws[0])}”`; big = '0'; note = mine.reason && mine.source === 'ai' && !mine.overridden ? `Didn’t count ❌ ${esc(mine.reason)}` : 'That one didn’t count ❌'; }
@@ -379,11 +388,11 @@
   }
 
   function playerFinal(p) {
-    const rank = state.players.findIndex((x) => x.id === p.id) + 1;
+    const rank = rankOf(p);
     const emoji = rank === 1 ? '🏆' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '🎄';
     return `<div class="center" style="display:flex;flex-direction:column;margin-top:30px">
       <div style="font-size:90px">${emoji}</div>
-      <h2 style="font-size:46px;margin:6px 0">${ordinal(rank)} place!</h2>
+      <h2 style="font-size:46px;margin:6px 0">${tiedWith(p) ? `Tied for ${ordinal(rank)}!` : `${ordinal(rank)} place!`}</h2>
       <div class="result-big">${fmt(p.score)}</div>
       <p class="tagline">${rank === 1 ? 'Merry Christmas, champ!' : 'Happy holidays! Thanks for playing.'}</p>
     </div>`;
