@@ -36,3 +36,14 @@ test('refusal or errors leave answers unchecked instead of throwing', async () =
   _setClient(fakeClient(() => { throw new Error('network down'); }));
   assert.equal((await judgeAnswers(q, ['Krampus'], { force: true })).size, 0);
 });
+
+test('a closed question rejects anything not on its list, even if Claude approves it', async () => {
+  const closed = { prompt: 'Name a Hallmark Christmas movie', closed: true, answers: ['Crown for Christmas', 'Snow Bride'] };
+  _setClient(fakeClient(() => ({ stop_reason: 'end_turn', parsed_output: { verdicts: [
+    { answer: 'Crown Xmas', valid: true, canonical: 'crown for christmas', reason: '2015 movie', tier: 3 },
+    { answer: 'Mistletoe Mayor', valid: true, canonical: 'The Mistletoe Mayor', reason: 'Sounds right', tier: 5 },
+  ] } })));
+  const out = await judgeAnswers(closed, ['Crown Xmas', 'Mistletoe Mayor'], { force: true });
+  assert.equal(out.get('crownxma').canonical, 'Crown for Christmas');
+  assert.equal(out.get('mistletoemayor').valid, false);
+});

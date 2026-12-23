@@ -1,8 +1,12 @@
 // Question bank. Every question has real, checkable answers.
 // "answers" is the fast path: "Label|alias|alias" gives alternate spellings.
+// "closed: true" (optional) means the list is complete, so an answer must be on it to count.
+// "note" (optional) is an extra rule for Claude when it checks answers to that question.
 // "not" (optional) lists wrong answers spelled almost like a right one, so they are not taken as typos.
 // It does not need to be complete. Answers not on the list are checked by
 // Claude (judge.js), and the host can still overrule anything on the reveal screen.
+
+import { HALLMARK_CHRISTMAS_MOVIES } from './hallmark.js';
 
 export const QUESTIONS = [
   {
@@ -498,8 +502,12 @@ export const QUESTIONS = [
     ],
   },
   {
-    prompt: 'Name an actor who has played or voiced Scrooge',
+    prompt: 'Name an actor who has played or voiced Scrooge (movies, TV, stage, radio, or audiobooks)',
+    note: 'Any adaptation of the novel counts, and so does narrating an audiobook or public reading of A Christmas Carol.',
     answers: [
+      'Jim Dale', 'James Earl Jones', 'Simon Russell Beale', 'Christopher Lloyd', 'Ronald Colman', 'John Barrymore',
+      'Dick Powell', 'Ralph Richardson', 'E.G. Marshall', 'Michael Gough', 'Robert Powell', 'Kathleen Turner', 'Brian Cox',
+      'David Jason', "Dan O'Herlihy", 'Hans Conried', 'Sean Astin', 'John Carradine', 'Taylor Holmes', 'Colin Baker',
       'Michael Caine', 'Jim Carrey', 'Alastair Sim', 'George C. Scott|george scott', 'Patrick Stewart',
       'Bill Murray', 'Albert Finney', 'Reginald Owen', 'Kelsey Grammer', 'Will Ferrell', 'Guy Pearce',
       'Luke Evans', 'Henry Winkler', 'Tim Curry', 'Christopher Plummer', 'Seymour Hicks', 'Basil Rathbone',
@@ -513,39 +521,9 @@ export const QUESTIONS = [
   },
   {
     prompt: 'Name a Hallmark Christmas movie',
-    not: ['A Christmas Carol', 'Jingle All the Way', 'Single All the Way'],
-    answers: [
-      'The Christmas Card', 'Crown for Christmas', 'A Royal Christmas', 'Christmas Under Wraps',
-      'The Nine Lives of Christmas|9 lives of christmas', 'The Nine Kittens of Christmas',
-      'Switched for Christmas', 'Window Wonderland', 'Let It Snow', 'A Princess for Christmas', 'Northpole',
-      'Christmas Getaway', 'The Christmas Train', 'Christmas in Evergreen', 'A Christmas Detour',
-      'The Mistletoe Promise', 'The Mistletoe Inn', 'The Mistletoe Secret', 'My Christmas Love',
-      'Christmas at Pemberley Manor', 'Pride, Prejudice and Mistletoe', 'Christmas at Graceland',
-      'Christmas in Rome', 'A Christmas Love Story', 'Christmas Town', "A Shoe Addict's Christmas",
-      'Road to Christmas', 'Journey Back to Christmas', 'Snow Bride', 'Matchmaker Santa',
-      'Moonlight and Mistletoe', 'The Most Wonderful Time of the Year', 'Trading Christmas', 'Mrs. Miracle',
-      'Call Me Mrs. Miracle', 'Silver Bells', 'The Christmas Ornament', 'Finding Father Christmas',
-      'Engaging Father Christmas', 'Marrying Father Christmas', 'Family for Christmas',
-      'Every Christmas Has a Story', 'A December Bride', 'Broadcasting Christmas', 'Once Upon a Holiday',
-      'Love You Like Christmas', 'Coming Home for Christmas', 'Christmas Next Door', 'Miss Christmas',
-      'The Sweetest Christmas', 'Enchanted Christmas', 'Christmas Festival of Ice', 'With Love, Christmas',
-      'A Bramble House Christmas', 'Christmas Homecoming', 'The Perfect Christmas Present',
-      'Time for Me to Come Home for Christmas', "It's Christmas, Eve", 'Mingle All the Way', 'Christmas Joy',
-      'Entertaining Christmas', 'Jingle Around the Clock', 'Christmas at the Plaza', 'Double Holiday',
-      'Holiday Date', 'Christmas Under the Stars', 'A Merry Christmas Match', 'Check Inn to Christmas',
-      'Write Before Christmas', 'Picture a Perfect Christmas', 'A Christmas Duet', 'Christmas Scavenger Hunt',
-      'Two Turtle Doves', 'Jingle Bell Bride', 'Cranberry Christmas',
-      'On the 12th Date of Christmas|on the twelfth date of christmas', 'Five Star Christmas',
-      'A Timeless Christmas', 'The Christmas House', 'Christmas in Vienna', 'If I Only Had Christmas',
-      'Chateau Christmas', 'A Christmas Tree Grows in Colorado', 'Cross Country Christmas',
-      'Love, Lights, Hanukkah!', 'Christmas She Wrote', 'Christmas by Starlight', 'A Nashville Christmas Carol',
-      'The Christmas Waltz', 'Christmas Comes Twice', 'The Santa Stakeout', 'A Holiday in Harlem',
-      'Boyfriends of Christmas Past', 'Next Stop, Christmas', 'My Christmas Family Tree',
-      'Three Wise Men and a Baby|3 wise men and a baby', 'Three Wiser Men and a Boy', 'Haul Out the Holly',
-      'Ghosts of Christmas Always', 'Christmas at the Golden Dragon', 'Hanukkah on Rye', 'A Biltmore Christmas',
-      'Holiday Touchdown: A Chiefs Love Story|holiday touchdown', 'Christmas on Cherry Lane', 'Round and Round',
-      'The Santa Summit', 'Sugarplummed', 'The Finnish Line',
-    ],
+    closed: true, // the list is complete: nothing off it is accepted
+    not: ['Single All the Way'], // Netflix; one letter from Mingle and Jingle
+    answers: HALLMARK_CHRISTMAS_MOVIES,
   },
   {
     prompt: 'Name a place famous for its Christmas tree or lights',

@@ -19,11 +19,21 @@ const Ratings = z.object({
 });
 const client = new Anthropic({ timeout: 120_000, maxRetries: 2 });
 
+const BATCH = 90; // answers per request
+
 async function rate(q) {
   const labels = [...new Set(q.answers.map((a) => a.split('|')[0]))];
   const known = tiers[q.prompt] || {};
   const todo = labels.filter((l) => !known[l]);
   if (!todo.length) return;
+  tiers[q.prompt] = known;
+  const batches = [];
+  for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
+  await Promise.all(batches.map((b) => rateBatch(q, b, known)));
+  console.log(`${q.prompt}: rated ${todo.length}`);
+}
+
+async function rateBatch(q, todo, known) {
   const res = await client.beta.messages.parse({
     model: 'claude-opus-5-5',
     max_tokens: 16000,
@@ -36,8 +46,6 @@ async function rate(q) {
     const r = got.find((x) => x.answer === label) || got[i];
     if (r) known[label] = r.tier;
   }
-  tiers[q.prompt] = known;
-  console.log(`${q.prompt}: rated ${todo.length}`);
 }
 
 await Promise.all(QUESTIONS.map(rate));

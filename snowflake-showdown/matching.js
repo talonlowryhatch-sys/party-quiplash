@@ -44,7 +44,8 @@ export function tolerance(len) {
 // answers: ["Label|alias|alias", ...]
 // not: look-alikes that must never be treated as a typo of a listed answer
 // (Gambia is not a misspelled Zambia). They go to Claude instead.
-export function buildIndex(answers = [], not = []) {
+// closed: the list is complete, so only one typo is forgiven here and Claude settles the rest.
+export function buildIndex(answers = [], not = [], closed = false) {
   const list = [];
   for (const entry of answers) {
     const parts = entry.split('|').map((x) => x.trim()).filter(Boolean);
@@ -56,6 +57,7 @@ export function buildIndex(answers = [], not = []) {
   }
   return {
     list,
+    closed,
     not: new Set(not.map(compact)),
     exact: new Map(list.map((x) => [x.c, x.label])),
     labels: [...new Set(list.map((x) => x.label))],
@@ -73,7 +75,8 @@ export function matchAnswer(index, raw) {
   for (const { c: ac, label } of index.list) {
     if (Math.abs(ac.length - c.length) > 3) continue;
     const d = lev(c, ac);
-    if (d <= tolerance(Math.min(c.length, ac.length)) && d < bestD) {
+    const allowed = tolerance(Math.min(c.length, ac.length));
+    if (d <= (index.closed ? Math.min(1, allowed) : allowed) && d < bestD) {
       bestD = d;
       best = label;
     }

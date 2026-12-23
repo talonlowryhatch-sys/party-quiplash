@@ -90,10 +90,14 @@ export async function judgeAnswers(question, raws, { force = false, timeoutMs } 
   }
   if (!todo.length || (!force && !aiStatus().enabled)) return out;
 
-  const examples = (question.answers || []).map((a) => a.split('|')[0]).slice(0, 60);
+  const labels = (question.answers || []).map((a) => a.split('|')[0]);
+  const byKey = new Map(labels.map((l) => [compact(l), l]));
   const user = [
     `Prompt: ${question.prompt}`,
-    `Example accepted answers (not a complete list): ${examples.join('; ')}`,
+    ...(question.note ? [`Extra rule: ${question.note}`] : []),
+    question.closed
+      ? `Complete list of correct answers: ${labels.join('; ')}\nAn answer is valid only if it clearly means one specific title on this list (typos, missing words and shortened titles are fine). A title that is merely similar, or that you remember but is not listed, is not valid. For valid answers, copy the list title exactly as canonical.`
+      : `Example accepted answers (not a complete list): ${labels.slice(0, 60).join('; ')}`,
     'Player answers to judge:',
     ...todo.map((r, i) => `${i + 1}. ${r}`),
   ].join('\n');
@@ -118,6 +122,12 @@ export async function judgeAnswers(question, raws, { force = false, timeoutMs } 
       const v = verdicts.find((x) => x.answer === raw) || verdicts[i];
       if (!v) return;
       const verdict = { valid: !!v.valid, canonical: (v.canonical || raw).trim(), reason: (v.reason || '').trim().slice(0, 90), tier: v.tier };
+      if (question.closed && verdict.valid) {
+        // Never take Claude's word alone: the title it names has to be on the list.
+        const onList = byKey.get(compact(verdict.canonical));
+        if (onList) verdict.canonical = onList;
+        else Object.assign(verdict, { valid: false, reason: "Couldn't find a real one with that title" });
+      }
       const key = compact(raw);
       out.set(key, verdict);
       cache.set(`${question.prompt}|${key}`, verdict);
