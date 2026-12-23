@@ -48,4 +48,9 @@ test('look-alike wrong answers are not accepted as typos', () => {
   assert.equal(matchAnswer(index('public holiday'), 'North Korea'), null);
   assert.equal(matchAnswer(index('public holiday'), 'Gambia'), 'Gambia');
   assert.equal(matchAnswer(index('evergreen'), 'Larch'), null);
+  assert.equal(matchAnswer(index('Hallmark'), 'A Christmas Carol'), null);
+  assert.equal(matchAnswer(index('Hallmark'), 'Jingle All the Way'), null);
+  assert.equal(matchAnswer(index('Hallmark'), 'Mingle All the Way'), 'Mingle All the Way');
+  assert.equal(matchAnswer(index('Name a Christmas album'), 'The Twelve Days of Christmas'), null);
+  assert.equal(matchAnswer(index('Name a Christmas album'), 'Holly Jolly Christmas'), 'Have a Holly Jolly Christmas');
 });
