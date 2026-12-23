@@ -42,7 +42,9 @@ export function tolerance(len) {
 }
 
 // answers: ["Label|alias|alias", ...]
-export function buildIndex(answers = []) {
+// not: look-alikes that must never be treated as a typo of a listed answer
+// (Gambia is not a misspelled Zambia). They go to Claude instead.
+export function buildIndex(answers = [], not = []) {
   const list = [];
   for (const entry of answers) {
     const parts = entry.split('|').map((x) => x.trim()).filter(Boolean);
@@ -54,6 +56,7 @@ export function buildIndex(answers = []) {
   }
   return {
     list,
+    not: new Set(not.map(compact)),
     exact: new Map(list.map((x) => [x.c, x.label])),
     labels: [...new Set(list.map((x) => x.label))],
   };
@@ -64,6 +67,7 @@ export function matchAnswer(index, raw) {
   const c = compact(raw);
   if (!c || !index) return null;
   if (index.exact.has(c)) return index.exact.get(c);
+  if (index.not.has(c)) return null;
   let best = null;
   let bestD = Infinity;
   for (const { c: ac, label } of index.list) {

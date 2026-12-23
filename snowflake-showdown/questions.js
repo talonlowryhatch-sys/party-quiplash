@@ -1,5 +1,6 @@
 // Question bank. Every question has real, checkable answers.
 // "answers" is the fast path: "Label|alias|alias" gives alternate spellings.
+// "not" (optional) lists wrong answers spelled almost like a right one, so they are not taken as typos.
 // It does not need to be complete. Answers not on the list are checked by
 // Claude (judge.js), and the host can still overrule anything on the reveal screen.
 
@@ -334,7 +335,9 @@ export const QUESTIONS = [
   },
   {
     prompt: 'Name a country where Christmas is a public holiday',
+    not: ['North Korea'],
     answers: [
+      'Gambia',
       'United States|USA|US|America', 'Canada', 'Mexico', 'United Kingdom|UK|England|Britain|Great Britain|Scotland|Wales|Northern Ireland',
       'Ireland', 'France', 'Germany', 'Italy', 'Spain', 'Portugal', 'Netherlands|Holland', 'Belgium', 'Luxembourg', 'Switzerland',
       'Austria', 'Denmark', 'Norway', 'Sweden', 'Finland', 'Iceland', 'Poland', 'Czech Republic|Czechia', 'Slovakia', 'Hungary',
@@ -421,6 +424,64 @@ export const QUESTIONS = [
       'The Christmas Mystery', 'Mystery in White', "Mog's Christmas", 'The Tomten', 'Rudolph the Red-Nosed Reindeer',
       'The Elf on the Shelf', 'Gingerbread Baby', 'The Snowman', 'Santa Calls', 'The Twelve Days of Christmas',
       'Auntie Claus', "Harvey Slumfenburger's Christmas Present",
+    ],
+  },
+  {
+    prompt: "Name a cheese you'd put on a holiday cheese board",
+    answers: [
+      'Cheddar|cheddar cheese|sharp cheddar|white cheddar', 'Brie|baked brie', 'Gouda|smoked gouda',
+      'Swiss|swiss cheese', 'Blue cheese|bleu cheese|blue', 'Goat cheese|chevre',
+      'Parmesan|Parmigiano Reggiano|parm', 'Mozzarella|fresh mozzarella|mozzarella balls',
+      'Pepper Jack|pepperjack', 'Colby Jack|cojack', 'Monterey Jack', 'Colby', 'Provolone',
+      'Havarti|dill havarti', 'Gruyere', 'Manchego', 'Camembert', 'Asiago', 'Gorgonzola', 'Feta',
+      'Cream cheese', 'Burrata', 'Boursin|herbed cheese', 'Muenster|munster', 'Fontina', 'Jarlsberg', 'Edam',
+      'Stilton|blue stilton', 'Roquefort', 'Pecorino|Pecorino Romano', 'Romano', 'Emmental|emmentaler',
+      'Ricotta', 'American|american cheese', 'Mascarpone', 'Cheese ball', 'Port wine cheese|port wine cheddar',
+      'String cheese', 'Cheese curds', 'Cranberry Wensleydale', 'Wensleydale', 'Humboldt Fog', 'Limburger',
+      'Raclette', 'Halloumi', 'Paneer', 'Cotija', 'Queso fresco', 'Oaxaca|queso oaxaca', 'Taleggio', 'Comte',
+      'Gjetost|brunost|brown cheese', 'Red Leicester', 'Double Gloucester', 'Caerphilly', 'Lancashire',
+      'Cheshire', 'Dubliner', 'Mimolette', 'Port Salut', 'Saint Andre|st andre', 'Epoisses', 'Reblochon',
+      'Brillat-Savarin', "Vacherin|vacherin mont d'or", 'Morbier', 'Tomme de Savoie|tomme', 'Cantal',
+      'Beaufort', 'Appenzeller', 'Tete de Moine', 'Grana Padano', 'Piave', 'Robiola', 'La Tur', 'Caciocavallo',
+      'Mahon', 'Cabrales', 'Idiazabal', 'Drunken Goat', 'Midnight Moon', 'Cambozola', 'Danish blue|danablu',
+      'Maytag Blue', 'Point Reyes', 'Mt. Tam|mount tam', 'Neufchatel', "Farmer's cheese", 'Bel Paese',
+      'Babybel', 'Laughing Cow', 'Velveeta', "Beecher's Flagship", 'Toscano|BellaVitano', 'Leyden',
+      'Butterkase', 'Tilsit', 'Brick cheese', 'Cottage cheese',
+    ],
+  },
+  {
+    prompt: 'Name a kind of evergreen tree',
+    answers: [
+      'Pine|pine tree', 'Fir|fir tree', 'Spruce|spruce tree', 'Douglas fir', 'Blue spruce|colorado blue spruce',
+      'Cedar|cedar tree', 'Fraser fir', 'Balsam fir|balsam', 'Noble fir', 'Norway spruce',
+      'White pine|eastern white pine', 'Scotch pine|scots pine', 'Holly|holly tree|american holly', 'Juniper',
+      'Cypress|cypress tree', 'Hemlock|eastern hemlock|western hemlock', 'Redwood|coast redwood',
+      'Sequoia|giant sequoia', 'Yew', 'Arborvitae|thuja', 'Ponderosa pine|ponderosa', 'Leyland cypress',
+      'Red cedar|eastern red cedar', 'Western red cedar', 'Magnolia|southern magnolia', 'Live oak', 'Grand fir',
+      'White fir|concolor fir', 'Nordmann fir', 'Canaan fir', 'Turkish fir', 'Korean fir', 'Silver fir',
+      'Red fir', 'Subalpine fir', 'White spruce', 'Black spruce', 'Sitka spruce', 'Engelmann spruce',
+      'Red spruce', 'Serbian spruce', 'Dwarf Alberta spruce|alberta spruce', 'Red pine', 'Lodgepole pine',
+      'Longleaf pine', 'Loblolly pine', 'Slash pine', 'Sugar pine', 'Virginia pine', 'Jack pine', 'Pitch pine',
+      'Austrian pine|black pine', 'Stone pine', 'Pinyon pine|pinon', 'Bristlecone pine|bristlecone',
+      'Mugo pine', 'Monterey pine', 'Jeffrey pine', 'Whitebark pine', 'Limber pine',
+      'Norfolk Island pine|norfolk pine', 'Afghan pine', 'Aleppo pine', 'Italian cypress', 'Arizona cypress',
+      'Monterey cypress', 'Port Orford cedar', 'Alaska cedar|yellow cedar', 'Incense cedar',
+      'Atlas cedar|blue atlas cedar', 'Deodar cedar|deodar', 'Cedar of Lebanon|lebanon cedar',
+      'Emerald green arborvitae|emerald green', 'Green Giant arborvitae|green giant', 'Boxwood', 'Eucalyptus',
+      'Olive|olive tree', 'Monkey puzzle|monkey puzzle tree', 'Japanese cedar|cryptomeria',
+      'Hinoki cypress|hinoki', 'Bay laurel|bay tree', 'Rocky Mountain juniper', 'Podocarpus', 'Pacific yew',
+      'English yew', 'Umbrella pine', 'Kauri', 'Madrone', 'Cherry laurel', 'Wollemi pine',
+    ],
+  },
+  {
+    prompt: 'Name a country where Christmas falls in summer',
+    not: ['Gambia', 'The Gambia'],
+    answers: [
+      'Australia', 'New Zealand', 'Brazil', 'Argentina', 'South Africa', 'Chile', 'Peru', 'Uruguay', 'Paraguay',
+      'Bolivia', 'Fiji', 'Madagascar', 'Zimbabwe', 'Namibia', 'Botswana', 'Mozambique', 'Zambia', 'Angola',
+      'Samoa', 'Tonga', 'Vanuatu', 'Papua New Guinea|png', 'Solomon Islands', 'Lesotho', 'Eswatini|swaziland',
+      'Malawi', 'Mauritius', 'Seychelles', 'Comoros', 'Tanzania', 'Timor-Leste|east timor', 'Tuvalu', 'Nauru',
+      'Indonesia', 'Rwanda', 'Burundi', 'Democratic Republic of the Congo|drc|dr congo', 'Ecuador',
     ],
   },
 ];

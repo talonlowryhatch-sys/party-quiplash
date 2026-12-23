@@ -38,3 +38,14 @@ test('clusters and scoring', () => {
   assert.equal(pointsFor(2), 500);
   assert.equal(pointsFor(3), 330);
 });
+
+test('look-alike wrong answers are not accepted as typos', () => {
+  const index = (p) => { const x = QUESTIONS.find((y) => y.prompt.includes(p)); return buildIndex(x.answers, x.not); };
+  assert.equal(matchAnswer(index('falls in summer'), 'Gambia'), null);
+  assert.equal(matchAnswer(index('falls in summer'), 'Zambia'), 'Zambia');
+  assert.equal(matchAnswer(index('falls in summer'), 'Austria'), null);
+  assert.equal(matchAnswer(index('falls in summer'), 'Austrailia'), 'Australia');
+  assert.equal(matchAnswer(index('public holiday'), 'North Korea'), null);
+  assert.equal(matchAnswer(index('public holiday'), 'Gambia'), 'Gambia');
+  assert.equal(matchAnswer(index('evergreen'), 'Larch'), null);
+});

@@ -23,7 +23,7 @@ const AVATARS = ['🎄', '⛄', '🦌', '🎁', '🍪', '🔔', '⭐', '🧦', '
 const TIERS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tiers.json');
 const TIERS = existsSync(TIERS_FILE) ? JSON.parse(readFileSync(TIERS_FILE, 'utf8')) : {};
 for (const q of QUESTIONS) {
-  q.index = buildIndex(q.answers);
+  q.index = buildIndex(q.answers, q.not);
   q.tiers = TIERS[q.prompt] || {};
 }
 
