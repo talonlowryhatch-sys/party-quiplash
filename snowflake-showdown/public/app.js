@@ -4,6 +4,7 @@
   const $app = document.getElementById('app');
   const socket = io();
   const HOST_KEY = 'ss-host';
+  const PLAYED_KEY = 'ss-played'; // questions this host has already shown, so a new room skips them too
   const PLAYER_KEY = 'ss-player';
 
   let state = null;
@@ -70,6 +71,7 @@
 
   // ---------- socket ----------
   socket.on('state', (s) => {
+    if (IS_HOST && s.played?.length) save(PLAYED_KEY, s.played);
     state = s;
     render();
   });
@@ -179,6 +181,9 @@
             <label>Rounds <select data-set="rounds">${opt([5, 7, 10, 12], s.rounds, '')}</select></label>
             <label>Time per question <select data-set="seconds">${opt([20, 25, 30, 45, 60], s.seconds, 's')}</select></label>
           </div>
+          ${state.played.length ? `<div class="fresh-note ${s.rounds > state.freshLeft ? 'low' : ''}">${s.rounds > state.freshLeft
+            ? `⚠️ Only ${state.freshLeft} new question${state.freshLeft === 1 ? '' : 's'} left, so ${s.rounds - state.freshLeft} of ${s.rounds} will be repeats (oldest first)`
+            : `✨ No repeats: ${state.freshLeft} new questions left`}</div>` : ''}
           <div class="ai-badge ${state.ai.enabled ? 'on' : 'off'}">${state.ai.enabled ? '🤖 AI answer checking is on' : `⚠️ AI answer checking is off: ${esc(state.ai.reason)}. Only answers on the built-in list will count automatically.`}</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:18px">
@@ -422,11 +427,11 @@
     }
     switch (t.dataset.act) {
       case 'create':
-        socket.emit('host:create', {}, (res) => save(HOST_KEY, res));
+        socket.emit('host:create', { played: load(PLAYED_KEY) || [] }, (res) => save(HOST_KEY, res));
         break;
       case 'newgame':
         save(HOST_KEY, null); state = null;
-        socket.emit('host:create', {}, (res) => save(HOST_KEY, res));
+        socket.emit('host:create', { played: load(PLAYED_KEY) || [] }, (res) => save(HOST_KEY, res));
         break;
       case 'start': case 'next': case 'endEarly': case 'restart':
         socket.emit('host:' + t.dataset.act);

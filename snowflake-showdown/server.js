@@ -9,6 +9,7 @@ import { Server } from 'socket.io';
 import { QUESTIONS } from './questions.js';
 import { buildIndex, matchAnswer, clusterAnswers, pointsFor, compact } from './matching.js';
 import { judgeAnswers, judgeOne, aiStatus } from './judge.js';
+import { shuffle, pickQuestions, markPlayed, cleanPlayed } from './picker.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3100;
@@ -42,14 +43,6 @@ const server = createServer(app);
 const io = new Server(server);
 const rooms = new Map();
 
-const shuffle = (arr) => {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-};
 const newId = () => crypto.randomBytes(8).toString('hex');
 
 function newCode() {
@@ -60,11 +53,7 @@ function newCode() {
   return code;
 }
 
-function pickQuestions(n) {
-  return shuffle(QUESTIONS).slice(0, n);
-}
-
-function createRoom() {
+function createRoom(played) {
   const room = {
     code: newCode(),
     hostToken: newId(),
@@ -72,6 +61,7 @@ function createRoom() {
     settings: { rounds: 7, seconds: 25 },
     players: new Map(),
     questions: [],
+    played: cleanPlayed(QUESTIONS, played), // prompts this group has seen, oldest first; kept across games
     roundIndex: -1,
     current: null,
     history: [],
@@ -160,6 +150,8 @@ function snapshot(room) {
     phase: room.phase,
     settings: room.settings,
     ai: aiStatus(),
+    played: room.played,
+    freshLeft: QUESTIONS.length - room.played.length,
     roundIndex: room.roundIndex,
     totalRounds: room.questions.length || room.settings.rounds,
     players,
@@ -190,6 +182,7 @@ function startQuestion(room) {
     startedAt: Date.now(), ms, times: {}, // ms after the start that each accepted answer arrived
     pending: new Set(), // answer checks still waiting on Claude
   };
+  room.played = markPlayed(room.played, room.current.q.prompt);
   room.phase = 'question';
   room.deadline = Date.now() + ms;
   clearTimeout(room.timer);
@@ -239,8 +232,8 @@ io.on('connection', (socket) => {
     return room && socket.data.host ? room : null;
   };
 
-  socket.on('host:create', (_payload, ack) => {
-    const room = createRoom();
+  socket.on('host:create', ({ played } = {}, ack) => {
+    const room = createRoom(played);
     socket.join(room.code);
     socket.data = { code: room.code, host: true };
     ack?.({ code: room.code, hostToken: room.hostToken });
@@ -267,7 +260,7 @@ io.on('connection', (socket) => {
   socket.on('host:start', () => {
     const room = hostRoom();
     if (!room || room.phase !== 'lobby' || room.players.size === 0) return;
-    room.questions = pickQuestions(room.settings.rounds);
+    room.questions = pickQuestions(QUESTIONS, room.played, room.settings.rounds);
     room.roundIndex = -1;
     room.history = [];
     startQuestion(room);

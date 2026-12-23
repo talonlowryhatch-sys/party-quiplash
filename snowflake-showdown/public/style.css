@@ -200,3 +200,7 @@ button, input, select { font: inherit; }
 .tier.t3 { background: #efe6ff; color: #5b2bb5; }
 .tier.t4 { background: #dff1ff; color: #0b5c99; }
 .tier.t5 { background: linear-gradient(90deg, #dff6ff, #f1e8ff); color: #1d3c8f; box-shadow: 0 0 0 2px #bfe3ff inset; }
+
+/* new questions left */
+.fresh-note { margin-top: 12px; font-size: 15px; font-weight: 800; color: #1e6b3a; }
+.fresh-note.low { color: var(--no); }
