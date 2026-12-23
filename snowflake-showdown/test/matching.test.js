@@ -50,6 +50,8 @@ test('look-alike wrong answers are not accepted as typos', () => {
   assert.equal(matchAnswer(index('evergreen'), 'Larch'), null);
   assert.equal(matchAnswer(index('Hallmark'), 'A Christmas Carol'), null);
   assert.equal(matchAnswer(index('Hallmark'), 'Single All the Way'), null);
+  assert.equal(matchAnswer(index('Hallmark'), 'Deck the Halls'), null);
+  assert.equal(matchAnswer(index('Hallmark'), 'The Knight Before Christmas'), null);
   assert.equal(matchAnswer(index('Hallmark'), 'Christmas in Tulsa'), null);
   assert.equal(matchAnswer(index('Hallmark'), 'Mingle All the Way'), 'Mingle All the Way');
   assert.equal(matchAnswer(index('Name a Christmas album'), 'The Twelve Days of Christmas'), null);

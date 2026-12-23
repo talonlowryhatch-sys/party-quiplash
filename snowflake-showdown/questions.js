@@ -522,7 +522,7 @@ export const QUESTIONS = [
   {
     prompt: 'Name a Hallmark Christmas movie',
     closed: true, // the list is complete: nothing off it is accepted
-    not: ['Single All the Way'], // Netflix; one letter from Mingle and Jingle
+    not: ['Single All the Way', 'Deck the Halls', 'The Knight Before Christmas'], // real movies, not Hallmark's
     answers: HALLMARK_CHRISTMAS_MOVIES,
   },
   {
